@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,23 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,13 +29,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.model.ListeningStats
 import com.example.data.model.formatHoursMinutes
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
+import com.example.ui.components.Lucide
+import com.example.ui.components.PrecisionPrimaryButton
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -55,27 +50,27 @@ fun StatsScreen(
     modifier: Modifier = Modifier,
 ) {
     var confirmClear by remember { mutableStateOf(false) }
-    val dateFmt = remember { SimpleDateFormat("MMM d • HH:mm", Locale.getDefault()) }
+    val dateFmt = remember { SimpleDateFormat("MMM d · HH:mm", Locale.getDefault()) }
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .testTag("stats_screen"),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        contentPadding = PaddingValues(bottom = 110.dp),
     ) {
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
                     Text(
-                        text = "Sonata Stats",
-                        style = MaterialTheme.typography.displayMedium,
+                        text = "Listening Summary",
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
@@ -89,174 +84,167 @@ fun StatsScreen(
                         onClick = { confirmClear = true },
                         modifier = Modifier.testTag("clear_stats_button"),
                     ) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Clear listening history")
+                        Icon(painterResource(Lucide.Trash2), contentDescription = "Clear listening history", modifier = Modifier.size(20.dp))
                     }
                 }
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
 
-        // Metric cards
+        // 2x2 Flat Spec Cell Grid
         item {
             Column(
-                modifier = Modifier.padding(horizontal = 20.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatTile(
-                        icon = Icons.Rounded.Schedule,
+                    MetricBox(
                         value = formatHoursMinutes(stats.totalListeningMs),
-                        label = "Time Listened",
+                        label = "TIME LISTENED",
                         modifier = Modifier.weight(1f),
                     )
-                    StatTile(
-                        icon = Icons.Rounded.ShowChart,
+                    MetricBox(
                         value = stats.totalPlays.toString(),
-                        label = "Total Plays",
+                        label = "TOTAL PLAYS",
                         modifier = Modifier.weight(1f),
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatTile(
-                        icon = Icons.Rounded.MusicNote,
+                    MetricBox(
                         value = stats.uniqueTracksPlayed.toString(),
-                        label = "Unique Tracks",
+                        label = "UNIQUE TRACKS",
                         modifier = Modifier.weight(1f),
                     )
-                    StatTile(
-                        icon = Icons.Rounded.LocalFireDepartment,
+                    MetricBox(
                         value = "${stats.streakDays}d",
-                        label = "Active Streak",
+                        label = "ACTIVE STREAK",
                         modifier = Modifier.weight(1f),
                     )
                 }
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
 
         if (stats.totalPlays == 0) {
             item {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .padding(28.dp),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Icon(
-                            Icons.Rounded.ShowChart,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(44.dp),
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Text("No listening history yet", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "Play any track for 5 seconds or more and your local listening insights will appear here.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Text(
+                        text = "No playback records yet",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Play any track for 5 seconds or more and your local listening statistics will appear here.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         } else {
-            // Top Songs
             if (stats.topSongs.isNotEmpty()) {
                 item {
                     Text(
-                        text = "Top Songs",
-                        style = MaterialTheme.typography.headlineSmall,
-                        modifier = Modifier.padding(horizontal = 20.dp),
+                        text = "TOP TRACKS",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
                     )
                 }
                 val maxPlays = stats.topSongs.maxOf { it.playCount }.coerceAtLeast(1)
                 itemsIndexed(stats.topSongs, key = { _, it -> "top_${it.trackId}" }) { idx, song ->
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
+                            .padding(horizontal = 20.dp, vertical = 8.dp),
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "%02d".format(idx + 1),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.width(32.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "#${idx + 1}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.width(30.dp),
+                                    text = song.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = song.title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = song.artist,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
                                 Text(
-                                    text = "${song.playCount}×",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    text = song.artist,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "${song.playCount}×",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant),
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(song.playCount.toFloat() / maxPlays.toFloat())
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(MaterialTheme.colorScheme.primary),
-                                )
-                            }
+                                    .fillMaxWidth(song.playCount.toFloat() / maxPlays.toFloat())
+                                    .height(3.dp)
+                                    .background(MaterialTheme.colorScheme.primary),
+                            )
                         }
                     }
                 }
             }
 
-            // Recent History
             item {
+                Spacer(Modifier.height(16.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text(
-                    text = "Recent Plays",
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.padding(horizontal = 20.dp),
+                    text = "RECENT PLAYS",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
                 )
             }
             itemsIndexed(stats.recentHistory.take(12), key = { _, it -> "hist_${it.id}" }) { _, item ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(item.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                        Text(
+                            text = dateFmt.format(Date(item.playedAtMs)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    Text(
-                        text = dateFmt.format(Date(item.playedAtMs)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp),
                     )
                 }
             }
@@ -266,51 +254,51 @@ fun StatsScreen(
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("Clear listening stats?") },
-            text = { Text("This removes your local play history from Sonata on this device.") },
+            shape = RectangleShape,
+            containerColor = MaterialTheme.colorScheme.background,
+            tonalElevation = 0.dp,
+            title = { Text("Clear listening history?", style = MaterialTheme.typography.titleLarge) },
+            text = { Text("This deletes your local play telemetry stored on this device.", style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
-                Button(onClick = {
-                    onClearStats()
-                    confirmClear = false
-                }) { Text("Clear") }
+                PrecisionPrimaryButton(
+                    label = "CLEAR",
+                    onClick = {
+                        onClearStats()
+                        confirmClear = false
+                    },
+                )
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
+                TextButton(onClick = { confirmClear = false }, shape = RectangleShape) {
+                    Text("CANCEL", style = MaterialTheme.typography.labelLarge)
+                }
             },
         )
     }
 }
 
 @Composable
-private fun StatTile(
-    icon: ImageVector,
+private fun MetricBox(
     value: String,
     label: String,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = modifier,
+    Column(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            .padding(18.dp),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            text = value,
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

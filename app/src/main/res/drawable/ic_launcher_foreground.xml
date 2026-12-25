@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_sonata_foreground_1798161499254"
+        android:drawable="@drawable/ic_sonata_v0_mark_1798165506859"
         android:gravity="center" />
 </layer-list>

@@ -223,6 +223,59 @@ class PlaybackController(
         syncFromController()
     }
 
+    fun updateTrackMetadata(overrides: Map<String, Track>) {
+        if (overrides.isEmpty()) return
+        val currentQueue = _state.value.queue
+        val updatedQueue = currentQueue.map { overrides[it.id] ?: it }
+        val updatedCurrent = _state.value.currentTrack?.let { overrides[it.id] ?: it }
+        _state.update {
+            it.copy(
+                queue = updatedQueue,
+                currentTrack = updatedCurrent,
+            )
+        }
+        val ctrl = mediaController ?: return
+        updatedQueue.forEachIndexed { idx, track ->
+            if (overrides.containsKey(track.id) && idx < ctrl.mediaItemCount) {
+                ctrl.replaceMediaItem(idx, track.toMediaItem())
+            }
+        }
+    }
+
+    fun removeTracksById(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        val ctrl = mediaController
+        val currentQueue = _state.value.queue
+        val indicesToRemove = currentQueue.mapIndexedNotNull { idx, t ->
+            if (t.id in ids) idx else null
+        }.sortedDescending()
+        if (indicesToRemove.isEmpty()) return
+
+        val remaining = currentQueue.filterNot { it.id in ids }
+        if (remaining.isEmpty()) {
+            ctrl?.stop()
+            ctrl?.clearMediaItems()
+            _state.update {
+                it.copy(
+                    queue = emptyList(),
+                    currentIndex = -1,
+                    currentTrack = null,
+                    isPlaying = false,
+                    positionMs = 0L,
+                    durationMs = 0L,
+                )
+            }
+        } else {
+            indicesToRemove.forEach { idx ->
+                if (ctrl != null && idx < ctrl.mediaItemCount) {
+                    ctrl.removeMediaItem(idx)
+                }
+            }
+            _state.update { it.copy(queue = remaining) }
+            syncFromController()
+        }
+    }
+
     fun toggleShuffle() {
         val next = !_state.value.shuffleEnabled
         _state.update { it.copy(shuffleEnabled = next) }

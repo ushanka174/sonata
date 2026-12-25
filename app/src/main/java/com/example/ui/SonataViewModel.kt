@@ -17,6 +17,7 @@ import com.example.data.model.PlaylistSummary
 import com.example.data.model.RepeatMode
 import com.example.data.model.ThemeMode
 import com.example.data.model.Track
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -107,7 +108,7 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
         ListeningStats(),
     )
 
-    val allTracks: StateFlow<List<Track>> = combine(
+    private val _rawTracks: Flow<List<Track>> = combine(
         _deviceTracks,
         repo.importedTracks,
         _starterTracks,
@@ -119,6 +120,25 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
             if (starterEnabled) addAll(starter)
         }
         combined.distinctBy { it.id }
+    }
+
+    val editedTrackIds: StateFlow<Set<String>> = repo.metadataOverrides
+        .map { it.keys }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
+    val allTracks: StateFlow<List<Track>> = combine(
+        _rawTracks,
+        repo.metadataOverrides,
+        repo.hiddenTrackIds,
+    ) { tracks, overrides, hidden ->
+        tracks
+            .filterNot { it.id in hidden }
+            .map { track ->
+                val ov = overrides[track.id]
+                if (ov != null) {
+                    track.copy(title = ov.title, artist = ov.artist, album = ov.album)
+                } else track
+            }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val filteredTracks: StateFlow<List<Track>> = combine(
@@ -347,6 +367,95 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun addTracksToPlaylist(playlistId: Long, tracks: List<Track>, playlistName: String) {
+        if (tracks.isEmpty()) return
+        viewModelScope.launch {
+            repo.addTracksToPlaylist(playlistId, tracks.map { it.id })
+            val label = if (tracks.size == 1) "Added 1 song to $playlistName" else "Added ${tracks.size} songs to $playlistName"
+            _toastMessage.tryEmit(label)
+        }
+    }
+
+    fun saveTrackMetadata(track: Track, title: String, artist: String, album: String) {
+        val cleanTitle = title.trim().ifBlank { track.title }
+        val cleanArtist = artist.trim().ifBlank { track.artist }
+        val cleanAlbum = album.trim().ifBlank { track.album }
+        viewModelScope.launch {
+            repo.saveTrackMetadata(track, cleanTitle, cleanArtist, cleanAlbum)
+            val updated = track.copy(title = cleanTitle, artist = cleanArtist, album = cleanAlbum)
+            playback.updateTrackMetadata(mapOf(track.id to updated))
+            _toastMessage.tryEmit("Metadata updated")
+        }
+    }
+
+    fun saveBatchTrackMetadata(tracks: List<Track>, artist: String, album: String) {
+        if (tracks.isEmpty()) return
+        val cleanArtist = artist.trim().takeIf { it.isNotEmpty() }
+        val cleanAlbum = album.trim().takeIf { it.isNotEmpty() }
+        if (cleanArtist == null && cleanAlbum == null) {
+            _toastMessage.tryEmit("Enter an artist or album to update")
+            return
+        }
+        viewModelScope.launch {
+            repo.saveBatchTrackMetadata(tracks, cleanArtist, cleanAlbum)
+            val updates = tracks.associate { t ->
+                t.id to t.copy(
+                    artist = cleanArtist ?: t.artist,
+                    album = cleanAlbum ?: t.album,
+                )
+            }
+            playback.updateTrackMetadata(updates)
+            _toastMessage.tryEmit("Updated ${tracks.size} songs")
+        }
+    }
+
+    fun resetTrackMetadata(track: Track) {
+        viewModelScope.launch {
+            repo.resetTrackMetadata(track.id)
+            if (track.id.startsWith("ms_")) {
+                val found = repo.scanDeviceTracks()
+                _deviceTracks.value = found
+                found.firstOrNull { it.id == track.id }?.let { orig ->
+                    playback.updateTrackMetadata(mapOf(track.id to orig))
+                }
+            } else if (track.isBuiltInStarter) {
+                val starter = repo.ensureStarterTracks()
+                _starterTracks.value = starter
+                starter.firstOrNull { it.id == track.id }?.let { orig ->
+                    playback.updateTrackMetadata(mapOf(track.id to orig))
+                }
+            }
+            _toastMessage.tryEmit("Restored original metadata")
+        }
+    }
+
+    fun finalizeTracksRemoved(tracks: List<Track>, message: String? = null) {
+        if (tracks.isEmpty()) return
+        val removedIds = tracks.map { it.id }.toSet()
+        viewModelScope.launch {
+            repo.removeTracksLocally(tracks)
+            _deviceTracks.update { current -> current.filterNot { it.id in removedIds } }
+            playback.removeTracksById(removedIds)
+            _toastMessage.tryEmit(
+                message ?: if (tracks.size == 1) "Removed 1 song" else "Removed ${tracks.size} songs",
+            )
+        }
+    }
+
+    fun hideTracksFromLibrary(tracks: List<Track>) {
+        if (tracks.isEmpty()) return
+        val ids = tracks.map { it.id }
+        val removedIds = ids.toSet()
+        viewModelScope.launch {
+            repo.removeTracksLocally(tracks)
+            repo.hideTrackIds(ids)
+            playback.removeTracksById(removedIds)
+            _toastMessage.tryEmit(
+                if (tracks.size == 1) "Hidden from Sonata" else "${tracks.size} songs hidden from Sonata",
+            )
+        }
+    }
+
     // Equalizer controls
     fun setEqEnabled(enabled: Boolean) {
         equalizer.setEnabled(enabled)
@@ -420,6 +529,7 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
             prefs.setStarterTracksEnabled(enabled)
             if (enabled) {
                 val starter = repo.ensureStarterTracks()
+                repo.unhideStarterTracks(starter.map { it.id })
                 _starterTracks.value = starter
                 _toastMessage.tryEmit("Built-in starter tracks loaded")
             } else {

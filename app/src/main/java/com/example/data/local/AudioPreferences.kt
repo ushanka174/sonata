@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.map
 private val Context.sonataDataStore by preferencesDataStore(name = "sonata_prefs")
 
 data class SonataSettings(
-    val themeMode: ThemeMode = ThemeMode.DARK,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = false,
     val crossfadeSeconds: Int = 2,
     val playbackSpeed: Float = 1.0f,
@@ -52,7 +52,7 @@ class AudioPreferences(private val context: Context) {
 
     val settings: Flow<SonataSettings> = context.sonataDataStore.data.map { prefs ->
         val theme = prefs[Keys.THEME_MODE]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
-            ?: ThemeMode.DARK
+            ?: ThemeMode.SYSTEM
         val repeat = prefs[Keys.REPEAT_MODE]?.let { runCatching { RepeatMode.valueOf(it) }.getOrNull() }
             ?: RepeatMode.ALL
         SonataSettings(

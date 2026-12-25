@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,36 +21,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.FileOpen
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -57,10 +50,16 @@ import com.example.data.model.Track
 import com.example.data.model.formatDuration
 import com.example.data.model.formatHoursMinutes
 import com.example.ui.components.AlbumArt
-import com.example.ui.components.FormatBadge
+import com.example.ui.components.Lucide
+import com.example.ui.components.PrecisionPrimaryButton
+import com.example.ui.components.PrecisionTextLink
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.TrackRow
-import java.util.Calendar
+import com.example.ui.components.TricolorStripeDivider
+import com.example.ui.theme.OnDark
+import com.example.ui.theme.OnDarkSoft
+import com.example.ui.theme.SonataMotion
+import com.example.ui.theme.SurfaceDark
 
 @Composable
 fun HomeScreen(
@@ -76,336 +75,249 @@ fun HomeScreen(
     onShuffleAll: () -> Unit,
     onImportAudio: () -> Unit,
     onRequestPermissionAndScan: () -> Unit,
-    onOpenEqualizer: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenLibrary: () -> Unit,
     onToggleFavorite: (String) -> Unit,
     onTrackMore: (Track) -> Unit,
     onLoadStarterTracks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val greeting = remember {
-        when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-            in 5..11 -> "Good morning"
-            in 12..17 -> "Good afternoon"
-            in 18..22 -> "Good evening"
-            else -> "Late night session"
-        }
-    }
-
-    val favoriteTracks = remember(tracks, favoriteIds) {
-        tracks.filter { it.id in favoriteIds }
-    }
-
-    val formatBreakdown = remember(tracks) {
-        tracks.groupingBy { it.format }.eachCount().entries.sortedByDescending { it.value }.take(4)
+    val favoriteTracks = remember(tracks, favoriteIds) { tracks.filter { it.id in favoriteIds } }
+    val topFormat = remember(tracks) {
+        tracks.groupingBy { it.format }.eachCount().maxByOrNull { it.value }?.key ?: "PCM"
     }
 
     val heroPreview = if (LocalInspectionMode.current) {
         painterResource(R.drawable.img_hero_banner_1798161499111)
     } else null
-
     val emptyPreview = if (LocalInspectionMode.current) {
         painterResource(R.drawable.img_empty_library_1798161500787)
     } else null
 
+    var appeared by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { appeared = true }
+    val heroAlpha by animateFloatAsState(
+        targetValue = if (appeared) 1f else 0f,
+        animationSpec = tween(420, easing = SonataMotion.EaseOut),
+        label = "hero_alpha",
+    )
+    val heroOffset by animateFloatAsState(
+        targetValue = if (appeared) 0f else 22f,
+        animationSpec = tween(420, easing = SonataMotion.EaseOut),
+        label = "hero_offset",
+    )
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .testTag("home_screen"),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        contentPadding = PaddingValues(bottom = 112.dp),
     ) {
-        // Brand Header
+        // Minimal 60.dp top bar: v0-style brand mark + wordmark + clean Settings icon
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .height(60.dp)
+                    .padding(start = 24.dp, end = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column {
-                    Text(
-                        text = greeting,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_sonata_v0_mark_1798165506859),
+                        contentDescription = stringResource(R.string.cd_app_icon),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(28.dp),
                     )
+                    Spacer(Modifier.width(12.dp))
                     Text(
                         text = "Sonata",
-                        style = MaterialTheme.typography.displayMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                 }
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable(onClick = onOpenEqualizer)
-                        .testTag("home_eq_shortcut"),
+
+                IconButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.testTag("home_settings_button"),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.GraphicEq,
-                            contentDescription = "Open equalizer",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = "EQ",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                    Icon(
+                        painter = painterResource(Lucide.Settings),
+                        contentDescription = "Settings and credits",
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(22.dp),
+                    )
                 }
             }
         }
 
-        // Expressive Hero Banner
+        // Single calm dark navy hero band (#1A2129) — 1 primary button + 1 quiet link
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .clickable {
-                        if (tracks.isNotEmpty()) onPlayAll() else onImportAudio()
-                    },
+                    .background(SurfaceDark),
             ) {
                 AsyncImage(
                     model = R.drawable.img_hero_banner_1798161499111,
-                    contentDescription = "Sonata studio soundwaves banner",
+                    contentDescription = "Sonata acoustic banner",
                     placeholder = heroPreview,
                     error = heroPreview,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
+                    alpha = 0.48f,
+                    modifier = Modifier.matchParentSize(),
                 )
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
+                        .matchParentSize()
                         .background(
-                            Brush.horizontalGradient(
+                            Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0.80f),
-                                    Color.Black.copy(alpha = 0.35f),
-                                    Color.Transparent,
+                                    SurfaceDark.copy(alpha = 0.55f),
+                                    SurfaceDark.copy(alpha = 0.88f),
                                 )
                             )
                         ),
                 )
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            alpha = heroAlpha
+                            translationY = heroOffset
+                        }
+                        .padding(horizontal = 24.dp, vertical = 34.dp),
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = Color.White.copy(alpha = 0.14f),
+                    Text(
+                        text = if (tracks.isEmpty()) "Your music, local." else "${tracks.size} tracks ready",
+                        style = MaterialTheme.typography.displayMedium,
+                        color = OnDark,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = if (stats.totalPlays > 0) {
+                            "${formatHoursMinutes(stats.totalListeningMs)} listened · ${stats.totalPlays} plays"
+                        } else {
+                            "Offline playback, 10-band EQ, and synced lyrics."
+                        },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = OnDarkSoft,
+                    )
+                    Spacer(Modifier.height(22.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
-                        Text(
-                            text = "HI-RES LOCAL ENGINE • BY ELDAR",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-
-                    Column {
-                        Text(
-                            text = if (tracks.isEmpty()) "Pure offline sound." else "${tracks.size} tracks ready",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = if (stats.totalPlays > 0) {
-                                "${stats.totalPlays} plays • ${formatHoursMinutes(stats.totalListeningMs)} listened"
-                            } else {
-                                "Media3 playback • 10-band EQ • Synced lyrics"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.82f),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(
-                                onClick = { if (tracks.isNotEmpty()) onPlayAll() else onImportAudio() },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                ),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                                modifier = Modifier.testTag("hero_play_button"),
-                            ) {
+                        PrecisionPrimaryButton(
+                            label = if (tracks.isNotEmpty()) "Play All" else "Import Audio",
+                            onClick = { if (tracks.isNotEmpty()) onPlayAll() else onImportAudio() },
+                            leadingIcon = {
                                 Icon(
-                                    imageVector = if (tracks.isNotEmpty()) Icons.Rounded.PlayArrow else Icons.Rounded.FileOpen,
+                                    painter = painterResource(if (tracks.isNotEmpty()) Lucide.Play else Lucide.FolderPlus),
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
+                                    modifier = Modifier.size(16.dp),
                                 )
-                                Spacer(Modifier.width(6.dp))
-                                Text(if (tracks.isNotEmpty()) "Play All" else "Import")
-                            }
-                            if (tracks.isNotEmpty()) {
-                                FilledTonalButton(
-                                    onClick = onShuffleAll,
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = Color.White.copy(alpha = 0.16f),
-                                        contentColor = Color.White,
-                                    ),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                    modifier = Modifier.testTag("hero_shuffle_button"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Shuffle,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Shuffle")
-                                }
-                            }
+                            },
+                            modifier = Modifier.testTag("hero_play_button"),
+                        )
+                        if (tracks.isNotEmpty()) {
+                            PrecisionTextLink(
+                                label = "Shuffle",
+                                onClick = onShuffleAll,
+                                color = OnDark,
+                                modifier = Modifier.testTag("hero_shuffle_button"),
+                            )
                         }
                     }
                 }
-            }
-        }
-
-        // Quick Action Grid
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                QuickActionTile(
-                    icon = Icons.Rounded.FileOpen,
-                    label = "Import",
-                    onClick = onImportAudio,
-                    modifier = Modifier.weight(1f).testTag("quick_import_button"),
-                )
-                QuickActionTile(
-                    icon = Icons.Rounded.Refresh,
-                    label = if (isScanning) "Scanning…" else if (hasAudioPermission) "Rescan" else "Scan",
-                    onClick = onRequestPermissionAndScan,
-                    modifier = Modifier.weight(1f).testTag("quick_scan_button"),
-                )
-                QuickActionTile(
-                    icon = Icons.Rounded.LibraryMusic,
-                    label = "Library",
-                    onClick = onOpenLibrary,
-                    modifier = Modifier.weight(1f).testTag("quick_library_button"),
-                )
             }
         }
 
         if (tracks.isEmpty()) {
             item {
-                Surface(
-                    shape = RoundedCornerShape(26.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = 24.dp, vertical = 32.dp),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        AsyncImage(
-                            model = R.drawable.img_empty_library_1798161500787,
-                            contentDescription = "Studio headphones illustration",
-                            placeholder = emptyPreview,
-                            error = emptyPreview,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(140.dp)
-                                .clip(RoundedCornerShape(24.dp)),
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            text = "Your studio awaits",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "Scan your device for MP3, FLAC, WAV, or M4A music, pick files directly, or load Sonata's built-in synthesized starter suite.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Button(
-                            onClick = onLoadStarterTracks,
-                            modifier = Modifier.fillMaxWidth().testTag("load_starter_tracks_button"),
-                        ) {
-                            Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Load Built-in Starter Suite")
-                        }
-                    }
+                    AsyncImage(
+                        model = R.drawable.img_empty_library_1798161500787,
+                        contentDescription = "Studio headphones",
+                        placeholder = emptyPreview,
+                        error = emptyPreview,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 10f)
+                            .background(MaterialTheme.colorScheme.surfaceContainer),
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Text(
+                        text = "Start listening",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Scan your device music, import files, or load the built-in stereo starter suite.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    PrecisionPrimaryButton(
+                        label = "Load Starter Suite",
+                        onClick = onLoadStarterTracks,
+                        leadingIcon = {
+                            Icon(painter = painterResource(Lucide.Sparkles), contentDescription = null, modifier = Modifier.size(18.dp))
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("load_starter_tracks_button"),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    PrecisionTextLink(
+                        label = if (isScanning) "Scanning" else "Scan Device Storage",
+                        onClick = onRequestPermissionAndScan,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag("quick_scan_button"),
+                    )
                 }
             }
         } else {
-            // Permission nudge if device music hasn't been granted yet
+            // Subtle permission strip only when needed
             if (!hasAudioPermission) {
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .clickable(onClick = onRequestPermissionAndScan),
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .clickable(onClick = onRequestPermissionAndScan)
+                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.LibraryMusic,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.size(24.dp),
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Scan your device music",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                )
-                                Text(
-                                    text = "Tap to allow local audio access — stays 100% on your phone.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
-                                )
-                            }
-                        }
+                        Text(
+                            text = "Add music from this device",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        PrecisionTextLink(label = "Scan", onClick = onRequestPermissionAndScan, color = MaterialTheme.colorScheme.primary)
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
 
-            // Favorites shelf if any
             if (favoriteTracks.isNotEmpty()) {
                 item {
+                    Spacer(Modifier.height(32.dp))
                     SectionHeader(title = "Favorites")
-                }
-                item {
+                    Spacer(Modifier.height(14.dp))
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(horizontal = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         items(favoriteTracks, key = { it.id }) { track ->
-                            FeaturedTrackCard(
+                            MinimalFavoriteCard(
                                 track = track,
                                 isCurrent = track.id == currentTrackId,
                                 onClick = { onPlayTrack(track, favoriteTracks) },
@@ -415,13 +327,14 @@ fun HomeScreen(
                 }
             }
 
-            // Quick Play list
             item {
+                Spacer(Modifier.height(32.dp))
                 SectionHeader(
-                    title = "Ready to listen",
-                    actionLabel = "See all",
+                    title = "Tracks",
+                    actionLabel = "See All",
                     onAction = onOpenLibrary,
                 )
+                Spacer(Modifier.height(8.dp))
             }
 
             items(tracks.take(6), key = { it.id }) { track ->
@@ -436,35 +349,24 @@ fun HomeScreen(
                 )
             }
 
-            // Library Audio Format Snapshot Card
-            if (formatBreakdown.isNotEmpty()) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+            // Quiet soft-grey summary footer with razor tricolor top line
+            item {
+                Spacer(Modifier.height(32.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                ) {
+                    TricolorStripeDivider(height = 2.dp)
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
+                            .padding(horizontal = 24.dp, vertical = 22.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Column(modifier = Modifier.padding(18.dp)) {
-                            Text(
-                                text = "Library Snapshot",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "${tracks.size} tracks • ${formatDuration(tracks.sumOf { it.durationMs })} total runtime",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                formatBreakdown.forEach { (fmt, count) ->
-                                    FormatBadge(label = "$fmt × $count")
-                                }
-                            }
-                        }
+                        QuietStat("${tracks.size}", "TRACKS")
+                        QuietStat(formatDuration(tracks.sumOf { it.durationMs }), "RUNTIME")
+                        QuietStat(topFormat, "FORMAT")
                     }
                 }
             }
@@ -473,72 +375,33 @@ fun HomeScreen(
 }
 
 @Composable
-private fun QuickActionTile(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
-    ) {
-        Column(
-            modifier = Modifier.padding(vertical = 14.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-private fun FeaturedTrackCard(
+private fun MinimalFavoriteCard(
     track: Track,
     isCurrent: Boolean,
     onClick: () -> Unit,
 ) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-        else MaterialTheme.colorScheme.surfaceContainer,
+    Column(
         modifier = Modifier
-            .width(152.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .width(148.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick),
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            AlbumArt(
-                artUri = track.artUri,
-                contentDescription = track.title,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f),
-                shape = RoundedCornerShape(14.dp),
-            )
-            Spacer(Modifier.height(10.dp))
+        AlbumArt(
+            artUri = track.artUri,
+            contentDescription = track.title,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f),
+        )
+        Column(modifier = Modifier.padding(12.dp)) {
             Text(
                 text = track.title,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = track.artist,
                 style = MaterialTheme.typography.bodySmall,
@@ -547,5 +410,21 @@ private fun FeaturedTrackCard(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+@Composable
+private fun QuietStat(value: String, label: String) {
+    Column {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

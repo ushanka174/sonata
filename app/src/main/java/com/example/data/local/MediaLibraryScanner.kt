@@ -170,6 +170,15 @@ class MediaLibraryScanner(private val context: Context) {
             } ?: 0L
     }.getOrDefault(0L)
 
+    fun releaseSafPermission(uri: Uri) {
+        runCatching {
+            context.contentResolver.releasePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        }
+    }
+
     private fun resolveFormat(mime: String, pathOrName: String): String {
         val ext = File(pathOrName).extension.uppercase()
         if (ext in KNOWN_FORMATS) return ext

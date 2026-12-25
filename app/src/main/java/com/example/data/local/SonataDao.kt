@@ -66,4 +66,39 @@ interface SonataDao {
 
     @Query("DELETE FROM imported_tracks WHERE id = :id")
     suspend fun deleteImportedTrack(id: String)
+
+    @Query("UPDATE imported_tracks SET title = :title, artist = :artist, album = :album WHERE id = :id")
+    suspend fun updateImportedTrackMetadata(id: String, title: String, artist: String, album: String)
+
+    @Query("DELETE FROM favorites WHERE trackId IN (:trackIds)")
+    suspend fun removeFavoritesByIds(trackIds: List<String>)
+
+    @Query("DELETE FROM playlist_tracks WHERE trackId IN (:trackIds)")
+    suspend fun removeTracksFromAllPlaylists(trackIds: List<String>)
+
+    // Metadata overrides
+    @Query("SELECT * FROM track_metadata_overrides")
+    fun observeMetadataOverrides(): Flow<List<TrackMetadataOverrideEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMetadataOverride(entity: TrackMetadataOverrideEntity)
+
+    @Query("DELETE FROM track_metadata_overrides WHERE trackId = :trackId")
+    suspend fun deleteMetadataOverride(trackId: String)
+
+    @Query("DELETE FROM track_metadata_overrides WHERE trackId IN (:trackIds)")
+    suspend fun deleteMetadataOverridesByIds(trackIds: List<String>)
+
+    // Hidden / removed tracks (e.g. built-in starter tracks deleted by user)
+    @Query("SELECT trackId FROM hidden_tracks")
+    fun observeHiddenTrackIds(): Flow<List<String>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun hideTrack(entity: HiddenTrackEntity)
+
+    @Query("DELETE FROM hidden_tracks WHERE trackId IN (:trackIds)")
+    suspend fun unhideTracks(trackIds: List<String>)
+
+    @Query("DELETE FROM hidden_tracks")
+    suspend fun clearHiddenTracks()
 }

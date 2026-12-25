@@ -53,3 +53,18 @@ data class ImportedTrackEntity(
     val sizeBytes: Long,
     val addedAtMs: Long = System.currentTimeMillis(),
 )
+
+@Entity(tableName = "track_metadata_overrides")
+data class TrackMetadataOverrideEntity(
+    @PrimaryKey val trackId: String,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val updatedAtMs: Long = System.currentTimeMillis(),
+)
+
+@Entity(tableName = "hidden_tracks")
+data class HiddenTrackEntity(
+    @PrimaryKey val trackId: String,
+    val hiddenAtMs: Long = System.currentTimeMillis(),
+)

@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,19 +17,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
@@ -41,6 +42,12 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.BUILT_IN_EQ_PRESETS
 import com.example.data.model.EqUiState
 import com.example.data.model.HEADPHONE_PROFILES
+import com.example.ui.components.TricolorStripeDivider
+import com.example.ui.theme.BrandBlueOnDark
+import com.example.ui.theme.OnDark
+import com.example.ui.theme.OnDarkSoft
+import com.example.ui.theme.SurfaceDark
+import com.example.ui.theme.SurfaceDarkElevated
 import kotlin.math.roundToInt
 
 @Composable
@@ -62,30 +69,30 @@ fun EqualizerScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .testTag("equalizer_screen"),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        contentPadding = PaddingValues(bottom = 110.dp),
     ) {
-        // Header + Master Toggle
+        // Compact status + master toggle (parent StudioScreen provides the section tab bar)
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
                     Text(
-                        text = "Sound Studio",
-                        style = MaterialTheme.typography.displayMedium,
+                        text = "10-Band Equalizer",
+                        style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
                         text = if (eqState.isHardwareAvailable) {
-                            "10-band studio UI • ${eqState.hardwareBandCount}-band DSP active"
+                            "${eqState.hardwareBandCount}-band hardware DSP active"
                         } else {
-                            "10-band DSP ready • Attaches on playback"
+                            "DSP attaches automatically on playback"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -97,53 +104,56 @@ fun EqualizerScreen(
                     modifier = Modifier.testTag("eq_master_switch"),
                 )
             }
+            TricolorStripeDivider(height = 2.dp)
         }
 
-        // Frequency Response Curve Card
+        // Dark Navy Response Curve Band
         item {
-            Surface(
-                shape = RoundedCornerShape(26.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .background(SurfaceDark)
+                    .padding(horizontal = 20.dp, vertical = 24.dp),
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "Frequency Response",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            text = if (eqState.enabled) "ACTIVE" else "BYPASSED",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (eqState.enabled) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    EqResponseCurveCanvas(
-                        bandsDb = if (eqState.enabled) effectiveBands else List(10) { 0f },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(120.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "FREQUENCY RESPONSE",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = OnDark,
+                    )
+                    Text(
+                        text = if (eqState.enabled) "ACTIVE" else "BYPASSED",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (eqState.enabled) BrandBlueOnDark else OnDarkSoft,
                     )
                 }
+                Spacer(Modifier.height(14.dp))
+                EqResponseCurveCanvas(
+                    bandsDb = if (eqState.enabled) effectiveBands else List(10) { 0f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(132.dp)
+                        .background(SurfaceDarkElevated),
+                )
             }
         }
 
-        // EQ Presets
+        // Sharp Rectangular Preset Chips
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Text(
-                    text = "Presets",
-                    style = MaterialTheme.typography.titleMedium,
+                    text = "EQ PRESETS",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
                 LazyRow(
@@ -151,71 +161,72 @@ fun EqualizerScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(BUILT_IN_EQ_PRESETS, key = { it.id }) { preset ->
-                        FilterChip(
+                        PrecisionFilterChip(
+                            label = preset.name,
                             selected = eqState.activePresetId == preset.id,
                             onClick = { onSelectPreset(preset.id) },
-                            label = { Text(preset.name) },
                             modifier = Modifier.testTag("eq_preset_${preset.id}"),
                         )
                     }
                 }
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
 
         // 10-Band Vertical Sliders
         item {
-            Surface(
-                shape = RoundedCornerShape(26.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(horizontal = 8.dp, vertical = 20.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
+                eqState.bandLevelsDb.forEachIndexed { idx, value ->
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        eqState.bandLevelsDb.forEachIndexed { idx, value ->
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(
-                                    text = "%+.0f".format(value),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (value != 0f) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                )
-                                BoxSliderVertical(
-                                    value = value,
-                                    enabled = eqState.enabled,
-                                    onValueChange = { onBandChange(idx, it) },
-                                )
-                                Text(
-                                    text = eqState.bandLabels.getOrElse(idx) { "" },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
+                        Text(
+                            text = "%+.0f".format(value),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (value != 0f) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        BoxSliderVertical(
+                            value = value,
+                            enabled = eqState.enabled,
+                            onValueChange = { onBandChange(idx, it) },
+                        )
+                        Text(
+                            text = eqState.bandLabels.getOrElse(idx) { "" },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
                     }
                 }
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
 
-        // Headphone Compensation (AutoEQ-inspired)
+        // AutoEQ Headphone Profiles
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                     Text(
-                        text = "Headphone Profiles (AutoEQ)",
-                        style = MaterialTheme.typography.titleMedium,
+                        text = "HEADPHONE PROFILES (AUTOEQ)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
                     )
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "Applies gentle tonal compensation curves on top of your EQ.",
+                        text = "Applies reference tonal compensation on top of your EQ curve.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -225,67 +236,88 @@ fun EqualizerScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(HEADPHONE_PROFILES, key = { it.id }) { profile ->
-                        FilterChip(
+                        PrecisionFilterChip(
+                            label = if (profile.id == "none") "Bypass" else "${profile.brand} ${profile.model}",
                             selected = eqState.activeHeadphoneId == profile.id,
                             onClick = { onSelectHeadphoneProfile(profile.id) },
-                            label = { Text(if (profile.id == "none") "Bypass" else "${profile.brand} ${profile.model}") },
                         )
                     }
                 }
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
 
-        // Spatial & Dynamics Controls
+        // Dynamics & Engine
         item {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Text("Dynamics & Engine", style = MaterialTheme.typography.titleMedium)
-
-                    LabeledSliderRow(
-                        label = "Bass Boost",
-                        valueLabel = "${(eqState.bassBoostStrength * 100).roundToInt()}%",
-                        value = eqState.bassBoostStrength,
-                        range = 0f..1f,
-                        enabled = eqState.enabled,
-                        onValueChange = onBassBoostChange,
-                    )
-                    LabeledSliderRow(
-                        label = "Soundstage Virtualizer",
-                        valueLabel = "${(eqState.virtualizerStrength * 100).roundToInt()}%",
-                        value = eqState.virtualizerStrength,
-                        range = 0f..1f,
-                        enabled = eqState.enabled,
-                        onValueChange = onVirtualizerChange,
-                    )
-                    LabeledSliderRow(
-                        label = "Playback Speed",
-                        valueLabel = "%.2f×".format(playbackSpeed),
-                        value = playbackSpeed,
-                        range = 0.5f..2.0f,
-                        enabled = true,
-                        onValueChange = { onPlaybackSpeedChange((it * 20f).roundToInt() / 20f) },
-                    )
-                    LabeledSliderRow(
-                        label = "Smooth Crossfade",
-                        valueLabel = if (crossfadeSeconds == 0) "Off" else "${crossfadeSeconds}s",
-                        value = crossfadeSeconds.toFloat(),
-                        range = 0f..12f,
-                        enabled = true,
-                        onValueChange = { onCrossfadeChange(it.roundToInt()) },
-                    )
-                }
+                Text(
+                    text = "DYNAMICS & ENGINE",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                LabeledSliderRow(
+                    label = "Bass Boost",
+                    valueLabel = "${(eqState.bassBoostStrength * 100).roundToInt()}%",
+                    value = eqState.bassBoostStrength,
+                    range = 0f..1f,
+                    enabled = eqState.enabled,
+                    onValueChange = onBassBoostChange,
+                )
+                LabeledSliderRow(
+                    label = "Soundstage Virtualizer",
+                    valueLabel = "${(eqState.virtualizerStrength * 100).roundToInt()}%",
+                    value = eqState.virtualizerStrength,
+                    range = 0f..1f,
+                    enabled = eqState.enabled,
+                    onValueChange = onVirtualizerChange,
+                )
+                LabeledSliderRow(
+                    label = "Playback Speed",
+                    valueLabel = "%.2f×".format(playbackSpeed),
+                    value = playbackSpeed,
+                    range = 0.5f..2.0f,
+                    enabled = true,
+                    onValueChange = { onPlaybackSpeedChange((it * 20f).roundToInt() / 20f) },
+                )
+                LabeledSliderRow(
+                    label = "Smooth Crossfade",
+                    valueLabel = if (crossfadeSeconds == 0) "Off" else "${crossfadeSeconds}s",
+                    value = crossfadeSeconds.toFloat(),
+                    range = 0f..12f,
+                    enabled = true,
+                    onValueChange = { onCrossfadeChange(it.roundToInt()) },
+                )
             }
         }
     }
+}
+
+@Composable
+fun PrecisionFilterChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bg = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.background
+    val fg = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface
+    val border = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+    Text(
+        text = label,
+        style = MaterialTheme.typography.bodySmall,
+        color = fg,
+        maxLines = 1,
+        modifier = modifier
+            .background(bg)
+            .border(1.dp, border)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    )
 }
 
 @Composable
@@ -299,6 +331,11 @@ private fun BoxSliderVertical(
         onValueChange = onValueChange,
         valueRange = -12f..12f,
         enabled = enabled,
+        colors = SliderDefaults.colors(
+            thumbColor = MaterialTheme.colorScheme.primary,
+            activeTrackColor = MaterialTheme.colorScheme.primary,
+            inactiveTrackColor = MaterialTheme.colorScheme.outline,
+        ),
         modifier = Modifier
             .graphicsLayer {
                 rotationZ = 270f
@@ -336,18 +373,19 @@ private fun LabeledSliderRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-            Text(
-                valueLabel,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(valueLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         }
         Slider(
             value = value,
             onValueChange = onValueChange,
             valueRange = range,
             enabled = enabled,
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialTheme.colorScheme.primary,
+                activeTrackColor = MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = MaterialTheme.colorScheme.outline,
+            ),
         )
     }
 }
@@ -357,11 +395,9 @@ private fun EqResponseCurveCanvas(
     bandsDb: List<Float>,
     modifier: Modifier = Modifier,
 ) {
-    val lineColor = MaterialTheme.colorScheme.primary
-    val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.16f)
-    val zeroColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-    val fillStart = lineColor.copy(alpha = 0.35f)
-    val fillEnd = lineColor.copy(alpha = 0.02f)
+    val lineColor = BrandBlueOnDark
+    val gridColor = Color.White.copy(alpha = 0.12f)
+    val zeroColor = Color.White.copy(alpha = 0.30f)
 
     Canvas(modifier = modifier) {
         val w = size.width
@@ -369,14 +405,13 @@ private fun EqResponseCurveCanvas(
         val padH = 14.dp.toPx()
         val midY = h / 2f
 
-        // Grid lines (+6, 0, -6 dB)
         listOf(0.25f, 0.5f, 0.75f).forEach { frac ->
             val y = h * frac
             drawLine(
                 color = if (frac == 0.5f) zeroColor else gridColor,
                 start = Offset(0f, y),
                 end = Offset(w, y),
-                strokeWidth = if (frac == 0.5f) 1.2.dp.toPx() else 0.8.dp.toPx(),
+                strokeWidth = 1.dp.toPx(),
             )
         }
 
@@ -385,7 +420,7 @@ private fun EqResponseCurveCanvas(
         val pts = bandsDb.mapIndexed { idx, db ->
             val x = padH + (w - padH * 2f) * (idx.toFloat() / (bandsDb.size - 1).coerceAtLeast(1))
             val normalized = (db.coerceIn(-12f, 12f) / 12f)
-            val y = midY - normalized * (midY - 12.dp.toPx())
+            val y = midY - normalized * (midY - 14.dp.toPx())
             Offset(x, y)
         }
 
@@ -408,15 +443,17 @@ private fun EqResponseCurveCanvas(
 
         drawPath(
             path = fillPath,
-            brush = Brush.verticalGradient(listOf(fillStart, fillEnd)),
+            brush = Brush.verticalGradient(
+                listOf(lineColor.copy(alpha = 0.32f), Color.Transparent)
+            ),
         )
         drawPath(
             path = curvePath,
             color = lineColor,
-            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Butt),
         )
         pts.forEach { p ->
-            drawCircle(color = lineColor, radius = 3.5.dp.toPx(), center = p)
+            drawCircle(color = Color.White, radius = 3.dp.toPx(), center = p)
         }
     }
 }

@@ -2,12 +2,14 @@ package com.example.data
 
 import android.net.Uri
 import com.example.data.local.FavoriteEntity
+import com.example.data.local.HiddenTrackEntity
 import com.example.data.local.MediaLibraryScanner
 import com.example.data.local.PlayHistoryEntity
 import com.example.data.local.PlaylistEntity
 import com.example.data.local.PlaylistTrackCrossRef
 import com.example.data.local.SonataDao
 import com.example.data.local.StarterAudioGenerator
+import com.example.data.local.TrackMetadataOverrideEntity
 import com.example.data.model.ArtistPlayCount
 import com.example.data.model.ListeningStats
 import com.example.data.model.LyricLine
@@ -28,6 +30,11 @@ class SonataRepository(
     private val lyricsRepository: LyricsRepository,
 ) {
     val favoriteIds: Flow<Set<String>> = dao.observeFavoriteIds().map { it.toSet() }
+
+    val metadataOverrides: Flow<Map<String, TrackMetadataOverrideEntity>> =
+        dao.observeMetadataOverrides().map { list -> list.associateBy { it.trackId } }
+
+    val hiddenTrackIds: Flow<Set<String>> = dao.observeHiddenTrackIds().map { it.toSet() }
 
     val playlists: Flow<List<PlaylistSummary>> = combine(
         dao.observePlaylists(),
@@ -178,6 +185,79 @@ class SonataRepository(
 
     suspend fun fetchOnlineLyrics(track: Track): Result<List<LyricLine>> =
         lyricsRepository.fetchFromLrcLib(track)
+
+    suspend fun saveTrackMetadata(track: Track, title: String, artist: String, album: String) {
+        val cleanTitle = title.trim().ifBlank { track.title }
+        val cleanArtist = artist.trim().ifBlank { track.artist }
+        val cleanAlbum = album.trim().ifBlank { track.album }
+        dao.upsertMetadataOverride(
+            TrackMetadataOverrideEntity(
+                trackId = track.id,
+                title = cleanTitle,
+                artist = cleanArtist,
+                album = cleanAlbum,
+            ),
+        )
+        if (track.id.startsWith("saf_")) {
+            dao.updateImportedTrackMetadata(track.id, cleanTitle, cleanArtist, cleanAlbum)
+        }
+    }
+
+    suspend fun saveBatchTrackMetadata(tracks: List<Track>, artist: String?, album: String?) {
+        val cleanArtist = artist?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanAlbum = album?.trim()?.takeIf { it.isNotEmpty() }
+        if (cleanArtist == null && cleanAlbum == null) return
+        tracks.forEach { track ->
+            saveTrackMetadata(
+                track = track,
+                title = track.title,
+                artist = cleanArtist ?: track.artist,
+                album = cleanAlbum ?: track.album,
+            )
+        }
+    }
+
+    suspend fun resetTrackMetadata(trackId: String) {
+        dao.deleteMetadataOverride(trackId)
+    }
+
+    suspend fun removeTracksLocally(tracks: List<Track>) {
+        if (tracks.isEmpty()) return
+        val ids = tracks.map { it.id }
+        dao.removeFavoritesByIds(ids)
+        dao.removeTracksFromAllPlaylists(ids)
+        dao.deleteMetadataOverridesByIds(ids)
+        tracks.forEach { track ->
+            when {
+                track.id.startsWith("saf_") -> {
+                    dao.deleteImportedTrack(track.id)
+                    scanner.releaseSafPermission(Uri.parse(track.uri))
+                }
+                track.isBuiltInStarter -> {
+                    dao.hideTrack(HiddenTrackEntity(track.id))
+                }
+                else -> {
+                    // Device tracks that were already deleted from MediaStore don't need hiding,
+                    // though calling removeFavorites/Playlists cleans references.
+                }
+            }
+        }
+    }
+
+    suspend fun hideTrackIds(ids: List<String>) {
+        ids.forEach { id -> dao.hideTrack(HiddenTrackEntity(id)) }
+    }
+
+    suspend fun unhideStarterTracks(ids: List<String>) {
+        if (ids.isNotEmpty()) dao.unhideTracks(ids)
+    }
+
+    suspend fun addTracksToPlaylist(playlistId: Long, trackIds: List<String>) {
+        var pos = dao.nextPositionInPlaylist(playlistId)
+        trackIds.forEach { trackId ->
+            dao.addTrackToPlaylist(PlaylistTrackCrossRef(playlistId, trackId, pos++))
+        }
+    }
 
     private fun computeStreakDays(timestamps: List<Long>): Int {
         val dayKeys = timestamps.map { ts ->
