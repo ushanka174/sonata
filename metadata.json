@@ -1,6 +1,6 @@
 {
   "name": "Sonata",
-  "description": "Offline-first audiophile music player with Media3 playback, 10-band equalizer, synced lyrics, playlists, and listening stats. Created by Eldar.",
+  "description": "A privacy-first, offline Android music player built with Jetpack Compose, Material 3, and Media3 ExoPlayer. Features a 10-band equalizer with AutoEQ headphone profiles, interactive waveform scrubbing, synchronized lyrics, local playlists, and listening stats.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
