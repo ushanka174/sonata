@@ -57,7 +57,7 @@ fun StatsScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .testTag("stats_screen"),
-        contentPadding = PaddingValues(bottom = 110.dp),
+        contentPadding = PaddingValues(bottom = 40.dp),
     ) {
         item {
             Row(
@@ -96,7 +96,7 @@ fun StatsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
+                    .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -155,7 +155,7 @@ fun StatsScreen(
                         text = "TOP TRACKS",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
                     )
                 }
                 val maxPlays = stats.topSongs.maxOf { it.playCount }.coerceAtLeast(1)
@@ -163,7 +163,7 @@ fun StatsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                            .padding(horizontal = 24.dp, vertical = 8.dp),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -221,7 +221,7 @@ fun StatsScreen(
                     text = "RECENT PLAYS",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
                 )
             }
             itemsIndexed(stats.recentHistory.take(12), key = { _, it -> "hist_${it.id}" }) { _, item ->
@@ -229,7 +229,7 @@ fun StatsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                            .padding(horizontal = 24.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -244,7 +244,7 @@ fun StatsScreen(
                     }
                     HorizontalDivider(
                         color = MaterialTheme.colorScheme.outlineVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp),
+                        modifier = Modifier.padding(horizontal = 24.dp),
                     )
                 }
             }
@@ -257,6 +257,7 @@ fun StatsScreen(
             shape = RectangleShape,
             containerColor = MaterialTheme.colorScheme.background,
             tonalElevation = 0.dp,
+            modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant),
             title = { Text("Clear listening history?", style = MaterialTheme.typography.titleLarge) },
             text = { Text("This deletes your local play telemetry stored on this device.", style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {

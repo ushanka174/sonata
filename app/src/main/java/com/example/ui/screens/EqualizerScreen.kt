@@ -19,9 +19,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,17 +28,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.BUILT_IN_EQ_PRESETS
 import com.example.data.model.EqUiState
 import com.example.data.model.HEADPHONE_PROFILES
+import com.example.ui.components.PrecisionHorizontalSlider
+import com.example.ui.components.PrecisionSwitch
+import com.example.ui.components.PrecisionVerticalFader
 import com.example.ui.components.TricolorStripeDivider
 import com.example.ui.theme.BrandBlueOnDark
 import com.example.ui.theme.OnDark
@@ -71,7 +69,7 @@ fun EqualizerScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .testTag("equalizer_screen"),
-        contentPadding = PaddingValues(bottom = 110.dp),
+        contentPadding = PaddingValues(bottom = 40.dp),
     ) {
         // Compact status + master toggle (parent StudioScreen provides the section tab bar)
         item {
@@ -98,7 +96,7 @@ fun EqualizerScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(
+                PrecisionSwitch(
                     checked = eqState.enabled,
                     onCheckedChange = onToggleEnabled,
                     modifier = Modifier.testTag("eq_master_switch"),
@@ -113,7 +111,7 @@ fun EqualizerScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(SurfaceDark)
-                    .padding(horizontal = 20.dp, vertical = 24.dp),
+                    .padding(horizontal = 24.dp, vertical = 24.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -154,10 +152,10 @@ fun EqualizerScreen(
                     text = "EQ PRESETS",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(horizontal = 20.dp),
+                    modifier = Modifier.padding(horizontal = 24.dp),
                 )
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    contentPadding = PaddingValues(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(BUILT_IN_EQ_PRESETS, key = { it.id }) { preset ->
@@ -193,7 +191,7 @@ fun EqualizerScreen(
                             color = if (value != 0f) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                         )
-                        BoxSliderVertical(
+                        PrecisionVerticalFader(
                             value = value,
                             enabled = eqState.enabled,
                             onValueChange = { onBandChange(idx, it) },
@@ -218,7 +216,7 @@ fun EqualizerScreen(
                     .padding(vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 24.dp)) {
                     Text(
                         text = "HEADPHONE PROFILES (AUTOEQ)",
                         style = MaterialTheme.typography.labelLarge,
@@ -232,7 +230,7 @@ fun EqualizerScreen(
                     )
                 }
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    contentPadding = PaddingValues(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(HEADPHONE_PROFILES, key = { it.id }) { profile ->
@@ -252,7 +250,7 @@ fun EqualizerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                    .padding(horizontal = 24.dp, vertical = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(
@@ -308,8 +306,11 @@ fun PrecisionFilterChip(
     val fg = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface
     val border = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
     Text(
-        text = label,
-        style = MaterialTheme.typography.bodySmall,
+        text = label.uppercase(),
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            letterSpacing = 0.8.sp,
+        ),
         color = fg,
         maxLines = 1,
         modifier = modifier
@@ -317,45 +318,6 @@ fun PrecisionFilterChip(
             .border(1.dp, border)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),
-    )
-}
-
-@Composable
-private fun BoxSliderVertical(
-    value: Float,
-    enabled: Boolean,
-    onValueChange: (Float) -> Unit,
-) {
-    Slider(
-        value = value,
-        onValueChange = onValueChange,
-        valueRange = -12f..12f,
-        enabled = enabled,
-        colors = SliderDefaults.colors(
-            thumbColor = MaterialTheme.colorScheme.primary,
-            activeTrackColor = MaterialTheme.colorScheme.primary,
-            inactiveTrackColor = MaterialTheme.colorScheme.outline,
-        ),
-        modifier = Modifier
-            .graphicsLayer {
-                rotationZ = 270f
-                transformOrigin = TransformOrigin(0f, 0f)
-            }
-            .layout { measurable, constraints ->
-                val placeable = measurable.measure(
-                    Constraints(
-                        minWidth = constraints.minHeight,
-                        maxWidth = constraints.maxHeight,
-                        minHeight = constraints.minWidth,
-                        maxHeight = constraints.maxWidth,
-                    )
-                )
-                layout(placeable.height, placeable.width) {
-                    placeable.place(-placeable.width, 0)
-                }
-            }
-            .width(136.dp)
-            .height(34.dp),
     )
 }
 
@@ -376,16 +338,11 @@ private fun LabeledSliderRow(
             Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             Text(valueLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         }
-        Slider(
+        PrecisionHorizontalSlider(
             value = value,
             onValueChange = onValueChange,
             valueRange = range,
             enabled = enabled,
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = MaterialTheme.colorScheme.outline,
-            ),
         )
     }
 }

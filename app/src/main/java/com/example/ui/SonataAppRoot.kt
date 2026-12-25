@@ -6,8 +6,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -36,8 +38,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -53,6 +53,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -68,6 +70,8 @@ import com.example.ui.components.DeleteTracksDialog
 import com.example.ui.components.EditTrackMetadataDialog
 import com.example.ui.components.Lucide
 import com.example.ui.components.MiniPlayerBar
+import com.example.ui.components.PrecisionSheetHandle
+import com.example.ui.components.PrecisionSnackbarBar
 import com.example.ui.components.SelectionActionBar
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryScreen
@@ -85,11 +89,10 @@ private data class NavDestination(
     @DrawableRes val iconRes: Int,
 )
 
-// Calm, spacious 3-destination navigation powered by Lucide (lucide.dev)
+// Ultra-clean 2-destination primary bar (Studio lives cleanly off the top bar & Settings)
 private val PrimaryDestinations = listOf(
     NavDestination(SonataTab.HOME, "Home", Lucide.House),
     NavDestination(SonataTab.LIBRARY, "Library", Lucide.Music),
-    NavDestination(SonataTab.EQUALIZER, "Studio", Lucide.SlidersVertical),
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -169,25 +172,53 @@ fun SonataAppRoot(
         (playback.positionMs.toFloat() / playback.durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
-    val isSettingsOpen = selectedTab == SonataTab.SETTINGS
+    val isSecondaryOpen = selectedTab == SonataTab.SETTINGS || selectedTab == SonataTab.EQUALIZER || selectedTab == SonataTab.STATS
+    var lastPrimaryTab by remember { mutableStateOf(SonataTab.HOME) }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == SonataTab.HOME || selectedTab == SonataTab.LIBRARY) {
+            lastPrimaryTab = selectedTab
+        }
+    }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    val backdropScale by animateFloatAsState(
+        targetValue = if (isNowPlayingExpanded && playback.currentTrack != null) 0.93f else 1f,
+        animationSpec = SonataMotion.macroSpring(),
+        label = "np_backdrop_scale",
+    )
+    val backdropAlpha by animateFloatAsState(
+        targetValue = if (isNowPlayingExpanded && playback.currentTrack != null) 0.56f else 1f,
+        animationSpec = SonataMotion.macroSpring(),
+        label = "np_backdrop_alpha",
+    )
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         val useRail = maxWidth >= 600.dp
 
         Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = backdropScale
+                    scaleY = backdropScale
+                    alpha = backdropAlpha
+                },
             containerColor = MaterialTheme.colorScheme.background,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = {
+                SnackbarHost(snackbarHostState) { data ->
+                    PrecisionSnackbarBar(message = data.visuals.message)
+                }
+            },
             contentWindowInsets = WindowInsets.safeDrawing,
             bottomBar = {
                 AnimatedVisibility(
-                    visible = !useRail && !isSettingsOpen,
-                    enter = slideInVertically(tween(240, easing = SonataMotion.EaseOut)) { it } + fadeIn(tween(180)),
-                    exit = slideOutVertically(tween(180, easing = SonataMotion.EaseInOut)) { it } + fadeOut(tween(140)),
+                    visible = !useRail && !isSecondaryOpen,
+                    enter = slideInVertically(SonataMotion.sheetSpring()) { it } + fadeIn(tween(160)),
+                    exit = slideOutVertically(tween(160, easing = SonataMotion.EaseInOut)) { it } + fadeOut(tween(120)),
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.background)
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
                             .windowInsetsPadding(WindowInsets.navigationBars),
                     ) {
                         AnimatedContent(
@@ -211,8 +242,8 @@ fun SonataAppRoot(
                                 Column {
                                     AnimatedVisibility(
                                         visible = playback.currentTrack != null,
-                                        enter = slideInVertically(SonataMotion.smoothSpring()) { it } + fadeIn(tween(200)),
-                                        exit = slideOutVertically(tween(180)) { it } + fadeOut(tween(140)),
+                                        enter = slideInVertically(SonataMotion.sheetSpring()) { it } + fadeIn(tween(160)),
+                                        exit = slideOutVertically(tween(160, easing = SonataMotion.EaseInOut)) { it } + fadeOut(tween(120)),
                                     ) {
                                         playback.currentTrack?.let { current ->
                                             MiniPlayerBar(
@@ -241,35 +272,28 @@ fun SonataAppRoot(
                     .fillMaxSize()
                     .padding(innerPadding),
             ) {
-                if (useRail && !isSettingsOpen) {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        modifier = Modifier.fillMaxHeight(),
-                    ) {
-                        Spacer(Modifier.height(16.dp))
-                        PrimaryDestinations.forEach { dest ->
-                            val selected = selectedTab == dest.tab || (dest.tab == SonataTab.EQUALIZER && selectedTab == SonataTab.STATS)
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { viewModel.selectTab(dest.tab) },
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(dest.iconRes),
-                                        contentDescription = dest.label,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                },
-                                label = { Text(dest.label, maxLines = 1) },
-                            )
-                        }
-                    }
+                if (useRail && !isSecondaryOpen) {
+                    PrecisionNavigationRail(
+                        selectedTab = selectedTab,
+                        onSelect = viewModel::selectTab,
+                    )
                     VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
                 }
 
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     AnimatedContent(
                         targetState = if (selectedTab == SonataTab.STATS) SonataTab.EQUALIZER else selectedTab,
-                        transitionSpec = { SonataMotion.screenTransition() },
+                        transitionSpec = {
+                            val order = { tab: SonataTab ->
+                                when (tab) {
+                                    SonataTab.HOME -> 0
+                                    SonataTab.LIBRARY -> 1
+                                    SonataTab.EQUALIZER, SonataTab.STATS -> 2
+                                    SonataTab.SETTINGS -> 3
+                                }
+                            }
+                            SonataMotion.screenTransition(forward = order(targetState) >= order(initialState))
+                        },
                         label = "primary_screen_transition",
                     ) { screen ->
                         when (screen) {
@@ -286,11 +310,11 @@ fun SonataAppRoot(
                                 onShuffleAll = { viewModel.playAllShuffled(allTracks) },
                                 onImportAudio = onImportAudio,
                                 onRequestPermissionAndScan = onRequestPermissionAndScan,
+                                onOpenEqualizer = { viewModel.selectTab(SonataTab.EQUALIZER) },
                                 onOpenSettings = { viewModel.selectTab(SonataTab.SETTINGS) },
                                 onOpenLibrary = { viewModel.selectTab(SonataTab.LIBRARY) },
                                 onToggleFavorite = viewModel::toggleFavorite,
                                 onTrackMore = { optionsTrack = it },
-                                onLoadStarterTracks = { viewModel.setStarterTracksEnabled(true) },
                             )
 
                             SonataTab.LIBRARY -> LibraryScreen(
@@ -353,16 +377,17 @@ fun SonataAppRoot(
                                 onPlaybackSpeedChange = viewModel::setPlaybackSpeed,
                                 onCrossfadeChange = viewModel::setCrossfadeSeconds,
                                 onClearStats = viewModel::clearStats,
+                                onBack = { viewModel.selectTab(lastPrimaryTab) },
                             )
 
                             SonataTab.SETTINGS -> SettingsCreditsScreen(
                                 settings = settings,
                                 sleepTimerRemainingSec = playback.sleepTimerRemainingSec,
-                                onBack = { viewModel.selectTab(SonataTab.HOME) },
+                                onBack = { viewModel.selectTab(lastPrimaryTab) },
                                 onThemeModeChange = viewModel::setThemeMode,
                                 onDynamicColorChange = viewModel::setDynamicColor,
                                 onGaplessChange = viewModel::setGaplessPlayback,
-                                onStarterTracksToggle = viewModel::setStarterTracksEnabled,
+                                onOpenStudio = { viewModel.selectTab(SonataTab.EQUALIZER) },
                                 onSleepTimerSelect = viewModel::setSleepTimer,
                                 onRescanLibrary = onRequestPermissionAndScan,
                                 onImportAudio = onImportAudio,
@@ -370,7 +395,7 @@ fun SonataAppRoot(
                         }
                     }
 
-                    if (useRail && !isSettingsOpen) {
+                    if (useRail && !isSecondaryOpen) {
                         if (isSelectionMode) {
                             SelectionActionBar(
                                 selectedCount = selectedTracks.size,
@@ -406,8 +431,8 @@ fun SonataAppRoot(
 
         AnimatedVisibility(
             visible = isNowPlayingExpanded && playback.currentTrack != null,
-            enter = slideInVertically(tween(340, easing = SonataMotion.EaseOut)) { it } + fadeIn(tween(220)),
-            exit = slideOutVertically(tween(260, easing = SonataMotion.EaseInOut)) { it } + fadeOut(tween(180)),
+            enter = slideInVertically(SonataMotion.sheetSpring()) { it } + fadeIn(tween(180, easing = SonataMotion.EaseOut)),
+            exit = slideOutVertically(SonataMotion.sheetSpring()) { it } + fadeOut(tween(160, easing = SonataMotion.EaseInOut)),
         ) {
             val currentId = playback.currentTrack?.id
             NowPlayingSheet(
@@ -438,6 +463,7 @@ fun SonataAppRoot(
             shape = RectangleShape,
             containerColor = MaterialTheme.colorScheme.background,
             tonalElevation = 0.dp,
+            dragHandle = { PrecisionSheetHandle() },
         ) {
             Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -560,56 +586,172 @@ fun SonataAppRoot(
 }
 
 /**
- * Calm, spacious 3-tab bottom navigation bar following M3 and modern music player best practices:
- * clean sentence-case labels, generous horizontal breathing room, zero heavy indicator boxes.
+ * Flagship minimal bottom navigation bar:
+ * inactive tabs show icon only; the active tab smoothly expands with spring physics
+ * to reveal its uppercase label inline right next to the icon under a sharp blue active rule.
  */
 @Composable
 private fun CleanBottomNavBar(
     selectedTab: SonataTab,
     onSelect: (SonataTab) -> Unit,
 ) {
-    Row(
+    val haptics = LocalHapticFeedback.current
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(60.dp)
-            .background(MaterialTheme.colorScheme.background),
-        verticalAlignment = Alignment.CenterVertically,
+            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(62.dp)
+                .padding(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PrimaryDestinations.forEach { dest ->
+                val selected = selectedTab == dest.tab
+                val primaryColor = MaterialTheme.colorScheme.primary
+                val tint by animateColorAsState(
+                    targetValue = if (selected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = SonataMotion.microSpring(),
+                    label = "nav_tint_${dest.label}",
+                )
+                val bgTint by animateColorAsState(
+                    targetValue = if (selected) primaryColor.copy(alpha = 0.08f) else Color.Transparent,
+                    animationSpec = SonataMotion.microSpring(),
+                    label = "nav_bg_${dest.label}",
+                )
+                val indicatorFraction by animateFloatAsState(
+                    targetValue = if (selected) 1f else 0f,
+                    animationSpec = SonataMotion.snappySpring(),
+                    label = "nav_indicator_${dest.label}",
+                )
+                val tabWeight by animateFloatAsState(
+                    targetValue = if (selected) 1.75f else 1f,
+                    animationSpec = SonataMotion.snappySpring(),
+                    label = "nav_weight_${dest.label}",
+                )
+                val iconScale by animateFloatAsState(
+                    targetValue = if (selected) 1.06f else 1f,
+                    animationSpec = SonataMotion.microSpring(),
+                    label = "nav_scale_${dest.label}",
+                )
+                val interactionSource = remember { MutableInteractionSource() }
+
+                Box(
+                    modifier = Modifier
+                        .weight(tabWeight)
+                        .fillMaxHeight()
+                        .background(bgTint)
+                        .pressScale(interactionSource, pressedScale = 0.94f)
+                        .clickable(interactionSource = interactionSource, indication = null) {
+                            if (!selected) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            onSelect(dest.tab)
+                        }
+                        .testTag("nav_${dest.tab.name.lowercase()}"),
+                ) {
+                    // Sharp 2.5.dp BMW Blue active rule riding directly on top of the active tab
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth(indicatorFraction)
+                            .height(2.5.dp)
+                            .background(primaryColor),
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            painter = painterResource(dest.iconRes),
+                            contentDescription = dest.label,
+                            tint = tint,
+                            modifier = Modifier
+                                .size(21.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                },
+                        )
+                        AnimatedVisibility(
+                            visible = selected,
+                            enter = fadeIn(tween(150, easing = SonataMotion.EaseOut)) +
+                                expandHorizontally(SonataMotion.microSpring(), expandFrom = Alignment.Start),
+                            exit = fadeOut(tween(90, easing = SonataMotion.EaseInOut)) +
+                                shrinkHorizontally(SonataMotion.microSpring(), shrinkTowards = Alignment.Start),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = dest.label.uppercase(),
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontSize = 11.5.sp,
+                                        letterSpacing = 1.4.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                    color = primaryColor,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrecisionNavigationRail(
+    selectedTab: SonataTab,
+    onSelect: (SonataTab) -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    Column(
+        modifier = Modifier
+            .width(78.dp)
+            .fillMaxHeight()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(top = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         PrimaryDestinations.forEach { dest ->
-            val selected = selectedTab == dest.tab || (dest.tab == SonataTab.EQUALIZER && selectedTab == SonataTab.STATS)
+            val selected = selectedTab == dest.tab
             val primaryColor = MaterialTheme.colorScheme.primary
             val tint by animateColorAsState(
                 targetValue = if (selected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                animationSpec = tween(180, easing = SonataMotion.EaseOut),
-                label = "nav_tint_${dest.label}",
+                animationSpec = SonataMotion.microSpring(),
+                label = "rail_tint_${dest.label}",
             )
-            val indicatorFraction by animateFloatAsState(
-                targetValue = if (selected) 0.42f else 0f,
-                animationSpec = SonataMotion.snappySpring(),
-                label = "nav_indicator_${dest.label}",
-            )
-            val iconScale by animateFloatAsState(
-                targetValue = if (selected) 1.08f else 1f,
-                animationSpec = SonataMotion.snappySpring(),
-                label = "nav_scale_${dest.label}",
-            )
-            val interactionSource = remember { MutableInteractionSource() }
-
             Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .pressScale(interactionSource, pressedScale = 0.93f)
-                    .clickable(interactionSource = interactionSource, indication = null) { onSelect(dest.tab) }
-                    .testTag("nav_${dest.tab.name.lowercase()}"),
+                    .fillMaxWidth()
+                    .height(68.dp)
+                    .clickable {
+                        if (!selected) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onSelect(dest.tab)
+                    }
+                    .testTag("rail_${dest.tab.name.lowercase()}"),
             ) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth(indicatorFraction)
-                        .height(2.dp)
-                        .background(primaryColor),
-                )
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .width(2.5.dp)
+                            .height(34.dp)
+                            .background(primaryColor),
+                    )
+                }
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -619,24 +761,23 @@ private fun CleanBottomNavBar(
                         painter = painterResource(dest.iconRes),
                         contentDescription = dest.label,
                         tint = tint,
-                        modifier = Modifier
-                            .size(22.dp)
-                            .graphicsLayer {
-                                scaleX = iconScale
-                                scaleY = iconScale
-                            },
+                        modifier = Modifier.size(21.dp),
                     )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = dest.label,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.sp,
-                            letterSpacing = 0.2.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                        ),
-                        color = tint,
-                        maxLines = 1,
-                    )
+                    AnimatedVisibility(visible = selected) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = dest.label.uppercase(),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 9.5.sp,
+                                    letterSpacing = 0.9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                ),
+                                color = tint,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             }
         }

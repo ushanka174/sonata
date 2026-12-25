@@ -44,7 +44,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -56,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
@@ -71,11 +71,16 @@ import com.example.R
 import com.example.data.model.Track
 import com.example.data.model.formatDuration
 import com.example.ui.theme.BrandBlue
+import com.example.ui.theme.BrandBlueOnDark
 import com.example.ui.theme.OnDark
+import com.example.ui.theme.OnDarkSoft
 import com.example.ui.theme.SonataMotion
 import com.example.ui.theme.StripeBlueDark
 import com.example.ui.theme.StripeBlueLight
 import com.example.ui.theme.StripeRed
+import com.example.ui.theme.SurfaceDark
+import com.example.ui.theme.SurfaceDarkElevated
+import com.example.ui.theme.SurfaceDarkHighest
 import com.example.ui.theme.pressScale
 
 @Composable
@@ -121,11 +126,11 @@ fun PrecisionPrimaryButton(
             Spacer(Modifier.width(8.dp))
         }
         Text(
-            text = label,
+            text = label.uppercase(),
             style = MaterialTheme.typography.titleSmall.copy(
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp,
-                fontSize = 14.sp,
+                letterSpacing = 1.0.sp,
+                fontSize = 13.sp,
             ),
             maxLines = 1,
         )
@@ -162,11 +167,11 @@ fun PrecisionSecondaryButton(
             Spacer(Modifier.width(8.dp))
         }
         Text(
-            text = label,
+            text = label.uppercase(),
             style = MaterialTheme.typography.titleSmall.copy(
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp,
-                fontSize = 14.sp,
+                letterSpacing = 1.0.sp,
+                fontSize = 13.sp,
             ),
             maxLines = 1,
         )
@@ -231,33 +236,41 @@ fun LiveEqualizerBars(
     color: Color = MaterialTheme.colorScheme.primary,
 ) {
     val infinite = rememberInfiniteTransition(label = "eq_bars")
-    val bar1 by infinite.animateFloat(
-        initialValue = 0.25f,
+    val ease = androidx.compose.animation.core.FastOutSlowInEasing
+    val raw1 by infinite.animateFloat(
+        initialValue = 0.22f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(420, easing = LinearEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(460, easing = ease), RepeatMode.Reverse),
         label = "b1",
     )
-    val bar2 by infinite.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 0.2f,
-        animationSpec = infiniteRepeatable(tween(520, easing = LinearEasing), RepeatMode.Reverse),
+    val raw2 by infinite.animateFloat(
+        initialValue = 0.90f,
+        targetValue = 0.18f,
+        animationSpec = infiniteRepeatable(tween(580, easing = ease), RepeatMode.Reverse),
         label = "b2",
     )
-    val bar3 by infinite.animateFloat(
-        initialValue = 0.35f,
+    val raw3 by infinite.animateFloat(
+        initialValue = 0.30f,
         targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(tween(370, easing = LinearEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(400, easing = ease), RepeatMode.Reverse),
         label = "b3",
     )
+    val amplitude by animateFloatAsState(
+        targetValue = if (isPlaying) 1f else 0f,
+        animationSpec = SonataMotion.smoothSpring(),
+        label = "eq_amp",
+    )
 
-    val heights = if (isPlaying) listOf(bar1, bar2, bar3) else listOf(0.28f, 0.48f, 0.32f)
+    val rest = listOf(0.24f, 0.44f, 0.28f)
+    val active = listOf(raw1, raw2, raw3)
 
     Row(
         modifier = modifier.height(14.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
-        heights.forEach { frac ->
+        active.indices.forEach { i ->
+            val frac = rest[i] + (active[i] - rest[i]) * amplitude
             Box(
                 modifier = Modifier
                     .width(2.5.dp)
@@ -488,8 +501,8 @@ fun TrackRow(
 }
 
 /**
- * Slim 58.dp mini-player docked seamlessly above the 3-tab navigation bar,
- * with smooth animated progress, track transitions, and Lucide controls.
+ * Sharp dark-navy BMW mini-player docked directly above the bottom navigation rail,
+ * aligned strictly to the 24.dp horizontal grid with a flat 2.dp blue progress line.
  */
 @Composable
 fun MiniPlayerBar(
@@ -503,39 +516,49 @@ fun MiniPlayerBar(
 ) {
     val smoothProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 220, easing = SonataMotion.EaseOut),
+        animationSpec = SonataMotion.smoothSpring(),
         label = "mini_progress",
     )
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val barBg = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) SurfaceDarkElevated else SurfaceDark
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable(onClick = onOpenNowPlaying)
+            .background(barBg)
+            .clickable {
+                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                onOpenNowPlaying()
+            }
             .testTag("mini_player_bar"),
     ) {
-        LinearProgressIndicator(
-            progress = { smoothProgress },
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(2.dp),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.outlineVariant,
-        )
+                .height(2.dp)
+                .background(SurfaceDarkHighest),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(smoothProgress)
+                    .height(2.dp)
+                    .background(BrandBlueOnDark),
+            )
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(58.dp)
-                .padding(start = 20.dp, end = 8.dp),
+                .height(60.dp)
+                .padding(start = 24.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AnimatedContent(
                 targetState = track,
                 transitionSpec = {
-                    (fadeIn(tween(220, easing = SonataMotion.EaseOut)) +
-                        slideInVertically(tween(220, easing = SonataMotion.EaseOut)) { it / 3 }) togetherWith
-                        (fadeOut(tween(130)) +
-                            slideOutVertically(tween(130)) { -it / 3 })
+                    (fadeIn(tween(180, easing = SonataMotion.EaseOut)) +
+                        slideInVertically(SonataMotion.sheetSpring()) { it / 3 }) togetherWith
+                        (fadeOut(tween(110)) +
+                            slideOutVertically(tween(110)) { -it / 3 })
                 },
                 label = "mini_track_info",
                 modifier = Modifier.weight(1f),
@@ -544,21 +567,21 @@ fun MiniPlayerBar(
                     AlbumArt(
                         artUri = shown.artUri,
                         contentDescription = stringResource(R.string.cd_album_art),
-                        size = 38.dp,
+                        size = 40.dp,
                     )
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = shown.title,
                             style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = OnDark,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = shown.artist,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = OnDarkSoft,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -566,7 +589,10 @@ fun MiniPlayerBar(
                 }
             }
             IconButton(
-                onClick = onTogglePlayPause,
+                onClick = {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    onTogglePlayPause()
+                },
                 modifier = Modifier.testTag("mini_player_play_pause"),
             ) {
                 AnimatedContent(
@@ -577,23 +603,25 @@ fun MiniPlayerBar(
                     Icon(
                         painter = painterResource(if (playing) Lucide.Pause else Lucide.Play),
                         contentDescription = stringResource(R.string.cd_play_pause),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(22.dp),
+                        tint = BrandBlueOnDark,
+                        modifier = Modifier.size(21.dp),
                     )
                 }
             }
             IconButton(
-                onClick = onNext,
+                onClick = {
+                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    onNext()
+                },
                 modifier = Modifier.testTag("mini_player_next"),
             ) {
                 Icon(
                     painter = painterResource(Lucide.SkipForward),
                     contentDescription = stringResource(R.string.cd_next_track),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp),
+                    tint = OnDark,
+                    modifier = Modifier.size(19.dp),
                 )
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
     }
 }

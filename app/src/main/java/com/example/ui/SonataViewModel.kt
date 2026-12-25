@@ -64,7 +64,6 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
     val sortMode: StateFlow<LibrarySort> = _sortMode.asStateFlow()
 
     private val _deviceTracks = MutableStateFlow<List<Track>>(emptyList())
-    private val _starterTracks = MutableStateFlow<List<Track>>(emptyList())
 
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
@@ -111,13 +110,10 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
     private val _rawTracks: Flow<List<Track>> = combine(
         _deviceTracks,
         repo.importedTracks,
-        _starterTracks,
-        settings.map { it.starterTracksEnabled }.distinctUntilChanged(),
-    ) { device, imported, starter, starterEnabled ->
+    ) { device, imported ->
         val combined = buildList {
             addAll(imported)
             addAll(device)
-            if (starterEnabled) addAll(starter)
         }
         combined.distinctBy { it.id }
     }
@@ -206,14 +202,6 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
             playback.setRepeatMode(saved.repeatMode)
             playback.setPlaybackSpeed(saved.playbackSpeed)
             playback.setCrossfadeSeconds(saved.crossfadeSeconds)
-
-            if (saved.starterTracksEnabled) {
-                val starter = repo.ensureStarterTracks()
-                _starterTracks.value = starter
-                if (playback.state.value.currentTrack == null && starter.isNotEmpty()) {
-                    playback.playQueue(starter, 0, playNow = false)
-                }
-            }
         }
 
         // Automatically reload local lyrics whenever current track changes
@@ -227,11 +215,7 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
                     _lyricsState.value = LyricsUiState(
                         lines = local,
                         isLoading = false,
-                        sourceLabel = when {
-                            track.isBuiltInStarter && local.isNotEmpty() -> "Built-in Synced"
-                            local.isNotEmpty() -> "Local .LRC"
-                            else -> ""
-                        },
+                        sourceLabel = if (local.isNotEmpty()) "Local .LRC" else "",
                     )
                 }
             }
@@ -418,12 +402,6 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
                 found.firstOrNull { it.id == track.id }?.let { orig ->
                     playback.updateTrackMetadata(mapOf(track.id to orig))
                 }
-            } else if (track.isBuiltInStarter) {
-                val starter = repo.ensureStarterTracks()
-                _starterTracks.value = starter
-                starter.firstOrNull { it.id == track.id }?.let { orig ->
-                    playback.updateTrackMetadata(mapOf(track.id to orig))
-                }
             }
             _toastMessage.tryEmit("Restored original metadata")
         }
@@ -522,21 +500,6 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setGaplessPlayback(enabled: Boolean) {
         viewModelScope.launch { prefs.setGaplessPlayback(enabled) }
-    }
-
-    fun setStarterTracksEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            prefs.setStarterTracksEnabled(enabled)
-            if (enabled) {
-                val starter = repo.ensureStarterTracks()
-                repo.unhideStarterTracks(starter.map { it.id })
-                _starterTracks.value = starter
-                _toastMessage.tryEmit("Built-in starter tracks loaded")
-            } else {
-                _starterTracks.value = emptyList()
-                _toastMessage.tryEmit("Built-in starter tracks hidden")
-            }
-        }
     }
 
     fun setSleepTimer(minutes: Int) {

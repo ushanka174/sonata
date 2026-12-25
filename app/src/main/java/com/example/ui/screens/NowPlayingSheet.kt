@@ -3,7 +3,9 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,6 +15,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,18 +49,25 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.example.R
 import com.example.audio.PlaybackUiState
 import com.example.data.model.RepeatMode
@@ -109,6 +119,11 @@ fun NowPlayingSheet(
     var showSleepDialog by remember { mutableStateOf(false) }
     var showInfoDialog by remember { mutableStateOf(false) }
 
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val dismissThresholdPx = with(LocalDensity.current) { 120.dp.toPx() }
+    val dragOffsetY = remember { Animatable(0f) }
+
     val progress = if (playback.durationMs > 0L) {
         (playback.positionMs.toFloat() / playback.durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
@@ -117,16 +132,55 @@ fun NowPlayingSheet(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .graphicsLayer {
+                translationY = dragOffsetY.value
+            }
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag("now_playing_sheet"),
     ) {
-        // Dark Navy Stage Block
+        // Dark Navy Stage Block — supports direct swipe-down to dismiss with spring snap-back
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .background(SurfaceDark)
+                .pointerInput(activePane) {
+                    if (activePane != NowPlayingPane.ART) return@pointerInput
+                    detectVerticalDragGestures(
+                        onDragEnd = {
+                            if (dragOffsetY.value > dismissThresholdPx) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onClose()
+                                scope.launch { dragOffsetY.snapTo(0f) }
+                            } else {
+                                scope.launch {
+                                    dragOffsetY.animateTo(
+                                        targetValue = 0f,
+                                        animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                                    )
+                                }
+                            }
+                        },
+                        onDragCancel = {
+                            scope.launch {
+                                dragOffsetY.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                                )
+                            }
+                        },
+                        onVerticalDrag = { change, dragAmount ->
+                            if (dragOffsetY.value > 0f || dragAmount > 0f) {
+                                change.consume()
+                                scope.launch {
+                                    val next = (dragOffsetY.value + dragAmount).coerceAtLeast(0f)
+                                    dragOffsetY.snapTo(next)
+                                }
+                            }
+                        },
+                    )
+                }
                 .padding(horizontal = 24.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -265,7 +319,10 @@ fun NowPlayingSheet(
                     label = "np_fav_color",
                 )
                 IconButton(
-                    onClick = onToggleFavorite,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleFavorite()
+                    },
                     modifier = Modifier.testTag("now_playing_favorite"),
                 ) {
                     AnimatedContent(
@@ -318,10 +375,16 @@ fun NowPlayingSheet(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onToggleShuffle, modifier = Modifier.testTag("np_shuffle")) {
+                IconButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleShuffle()
+                    },
+                    modifier = Modifier.testTag("np_shuffle"),
+                ) {
                     val shuffleColor by animateColorAsState(
                         targetValue = if (playback.shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        animationSpec = tween(160),
+                        animationSpec = SonataMotion.microSpring(),
                         label = "np_shuffle_color",
                     )
                     Icon(
@@ -331,7 +394,13 @@ fun NowPlayingSheet(
                         modifier = Modifier.size(20.dp),
                     )
                 }
-                IconButton(onClick = onPrevious, modifier = Modifier.testTag("np_previous")) {
+                IconButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onPrevious()
+                    },
+                    modifier = Modifier.testTag("np_previous"),
+                ) {
                     Icon(
                         painter = painterResource(Lucide.SkipBack),
                         contentDescription = stringResource(R.string.cd_previous_track),
@@ -342,15 +411,18 @@ fun NowPlayingSheet(
                 val playInteraction = remember { MutableInteractionSource() }
                 val playBg by animateColorAsState(
                     targetValue = if (playback.isPlaying) BrandBlueActive else BrandBlue,
-                    animationSpec = tween(180),
+                    animationSpec = SonataMotion.microSpring(),
                     label = "np_play_bg",
                 )
                 Box(
                     modifier = Modifier
                         .size(width = 78.dp, height = 54.dp)
-                        .pressScale(playInteraction, pressedScale = 0.93f)
+                        .pressScale(playInteraction, pressedScale = 0.92f)
                         .background(playBg)
-                        .clickable(interactionSource = playInteraction, indication = null, onClick = onTogglePlayPause)
+                        .clickable(interactionSource = playInteraction, indication = null) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onTogglePlayPause()
+                        }
                         .testTag("np_play_pause"),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -367,7 +439,13 @@ fun NowPlayingSheet(
                         )
                     }
                 }
-                IconButton(onClick = onNext, modifier = Modifier.testTag("np_next")) {
+                IconButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onNext()
+                    },
+                    modifier = Modifier.testTag("np_next"),
+                ) {
                     Icon(
                         painter = painterResource(Lucide.SkipForward),
                         contentDescription = stringResource(R.string.cd_next_track),
@@ -439,6 +517,7 @@ fun NowPlayingSheet(
             shape = RectangleShape,
             containerColor = MaterialTheme.colorScheme.background,
             tonalElevation = 0.dp,
+            modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant),
             title = { Text("Sleep Timer", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column {
@@ -471,6 +550,7 @@ fun NowPlayingSheet(
             shape = RectangleShape,
             containerColor = MaterialTheme.colorScheme.background,
             tonalElevation = 0.dp,
+            modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant),
             title = { Text("Technical Specifications", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -481,7 +561,7 @@ fun NowPlayingSheet(
                     InfoRow("Sample Rate", "${track.sampleRateHz} Hz")
                     InfoRow("Bitrate", if (track.bitrateKbps > 0) "${track.bitrateKbps} kbps" else "Variable")
                     InfoRow("Duration", formatDuration(track.durationMs))
-                    InfoRow("Source", if (track.isBuiltInStarter) "Built-in Starter Synth" else track.folder.ifBlank { "Local Storage" })
+                    InfoRow("Source", track.folder.ifBlank { "Local Storage" })
                 }
             },
             confirmButton = {
@@ -509,7 +589,11 @@ private fun LyricsPane(
         when {
             lyricsState.isLoading -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = BrandBlueOnDark)
+                    CircularProgressIndicator(
+                        color = BrandBlueOnDark,
+                        strokeWidth = 2.dp,
+                        strokeCap = StrokeCap.Butt,
+                    )
                 }
             }
             lyricsState.lines.isEmpty() -> {

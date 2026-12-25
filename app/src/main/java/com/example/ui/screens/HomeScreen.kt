@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,11 +76,11 @@ fun HomeScreen(
     onShuffleAll: () -> Unit,
     onImportAudio: () -> Unit,
     onRequestPermissionAndScan: () -> Unit,
+    onOpenEqualizer: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenLibrary: () -> Unit,
     onToggleFavorite: (String) -> Unit,
     onTrackMore: (Track) -> Unit,
-    onLoadStarterTracks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val favoriteTracks = remember(tracks, favoriteIds) { tracks.filter { it.id in favoriteIds } }
@@ -94,25 +95,12 @@ fun HomeScreen(
         painterResource(R.drawable.img_empty_library_1798161500787)
     } else null
 
-    var appeared by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { appeared = true }
-    val heroAlpha by animateFloatAsState(
-        targetValue = if (appeared) 1f else 0f,
-        animationSpec = tween(420, easing = SonataMotion.EaseOut),
-        label = "hero_alpha",
-    )
-    val heroOffset by animateFloatAsState(
-        targetValue = if (appeared) 0f else 22f,
-        animationSpec = tween(420, easing = SonataMotion.EaseOut),
-        label = "hero_offset",
-    )
-
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .testTag("home_screen"),
-        contentPadding = PaddingValues(bottom = 112.dp),
+        contentPadding = PaddingValues(bottom = 40.dp),
     ) {
         // Minimal 60.dp top bar: v0-style brand mark + wordmark + clean Settings icon
         item {
@@ -139,18 +127,32 @@ fun HomeScreen(
                     )
                 }
 
-                IconButton(
-                    onClick = onOpenSettings,
-                    modifier = Modifier.testTag("home_settings_button"),
-                ) {
-                    Icon(
-                        painter = painterResource(Lucide.Settings),
-                        contentDescription = "Settings and credits",
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(22.dp),
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onOpenEqualizer,
+                        modifier = Modifier.testTag("home_eq_button"),
+                    ) {
+                        Icon(
+                            painter = painterResource(Lucide.SlidersVertical),
+                            contentDescription = "Equalizer",
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    IconButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.testTag("home_settings_button"),
+                    ) {
+                        Icon(
+                            painter = painterResource(Lucide.Settings),
+                            contentDescription = "Settings and credits",
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
         }
 
         // Single calm dark navy hero band (#1A2129) — 1 primary button + 1 quiet link
@@ -184,10 +186,6 @@ fun HomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .graphicsLayer {
-                            alpha = heroAlpha
-                            translationY = heroOffset
-                        }
                         .padding(horizontal = 24.dp, vertical = 34.dp),
                 ) {
                     Text(
@@ -255,31 +253,31 @@ fun HomeScreen(
                     )
                     Spacer(Modifier.height(20.dp))
                     Text(
-                        text = "Start listening",
+                        text = "No music yet",
                         style = MaterialTheme.typography.headlineMedium,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Scan your device music, import files, or load the built-in stereo starter suite.",
+                        text = "Scan your device storage or import audio files directly from a folder.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(20.dp))
                     PrecisionPrimaryButton(
-                        label = "Load Starter Suite",
-                        onClick = onLoadStarterTracks,
+                        label = if (isScanning) "Scanning" else "Scan Device Storage",
+                        onClick = onRequestPermissionAndScan,
                         leadingIcon = {
-                            Icon(painter = painterResource(Lucide.Sparkles), contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(painter = painterResource(Lucide.RefreshCw), contentDescription = null, modifier = Modifier.size(16.dp))
                         },
-                        modifier = Modifier.fillMaxWidth().testTag("load_starter_tracks_button"),
+                        modifier = Modifier.fillMaxWidth().testTag("quick_scan_button"),
                     )
                     Spacer(Modifier.height(10.dp))
                     PrecisionTextLink(
-                        label = if (isScanning) "Scanning" else "Scan Device Storage",
-                        onClick = onRequestPermissionAndScan,
+                        label = "Import Audio Files",
+                        onClick = onImportAudio,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.testTag("quick_scan_button"),
+                        modifier = Modifier.testTag("empty_import_button"),
                     )
                 }
             }
@@ -310,7 +308,7 @@ fun HomeScreen(
             if (favoriteTracks.isNotEmpty()) {
                 item {
                     Spacer(Modifier.height(32.dp))
-                    SectionHeader(title = "Favorites")
+                    SectionHeader(title = "FAVORITES")
                     Spacer(Modifier.height(14.dp))
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 24.dp),
@@ -330,7 +328,7 @@ fun HomeScreen(
             item {
                 Spacer(Modifier.height(32.dp))
                 SectionHeader(
-                    title = "Tracks",
+                    title = "TRACKS",
                     actionLabel = "See All",
                     onAction = onOpenLibrary,
                 )
@@ -384,6 +382,10 @@ private fun MinimalFavoriteCard(
         modifier = Modifier
             .width(148.dp)
             .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(
+                width = 1.dp,
+                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+            )
             .clickable(onClick = onClick),
     ) {
         AlbumArt(

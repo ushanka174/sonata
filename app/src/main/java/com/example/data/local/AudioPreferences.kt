@@ -27,7 +27,7 @@ data class SonataSettings(
     val virtualizer: Float = 0f,
     val shuffleEnabled: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.ALL,
-    val starterTracksEnabled: Boolean = true,
+    val starterTracksEnabled: Boolean = false,
     val gaplessPlayback: Boolean = true,
 )
 
@@ -68,7 +68,7 @@ class AudioPreferences(private val context: Context) {
             virtualizer = (prefs[Keys.VIRTUALIZER] ?: 0f).coerceIn(0f, 1f),
             shuffleEnabled = prefs[Keys.SHUFFLE] ?: false,
             repeatMode = repeat,
-            starterTracksEnabled = prefs[Keys.STARTER_ENABLED] ?: true,
+            starterTracksEnabled = prefs[Keys.STARTER_ENABLED] ?: false,
             gaplessPlayback = prefs[Keys.GAPLESS] ?: true,
         )
     }

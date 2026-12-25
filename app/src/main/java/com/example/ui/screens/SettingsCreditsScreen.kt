@@ -17,13 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -42,6 +40,7 @@ import androidx.annotation.DrawableRes
 import com.example.data.local.SonataSettings
 import com.example.data.model.ThemeMode
 import com.example.ui.components.Lucide
+import com.example.ui.components.PrecisionSwitch
 import com.example.ui.components.TricolorStripeDivider
 import com.example.ui.theme.BrandBlueOnDark
 import com.example.ui.theme.OnDark
@@ -57,7 +56,7 @@ fun SettingsCreditsScreen(
     onThemeModeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onGaplessChange: (Boolean) -> Unit,
-    onStarterTracksToggle: (Boolean) -> Unit,
+    onOpenStudio: () -> Unit,
     onSleepTimerSelect: (Int) -> Unit,
     onRescanLibrary: () -> Unit,
     onImportAudio: () -> Unit,
@@ -75,7 +74,7 @@ fun SettingsCreditsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(60.dp)
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_button")) {
@@ -157,16 +156,15 @@ fun SettingsCreditsScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
 
-        // Library Controls
+        // Library & Studio Controls
         item {
-            SettingsBand(title = "LIBRARY") {
-                SettingsToggleRow(
-                    title = "Built-in Starter Suite",
-                    subtitle = "Three synthesized stereo WAV tracks with synced lyrics",
-                    checked = settings.starterTracksEnabled,
-                    onCheckedChange = onStarterTracksToggle,
+            SettingsBand(title = "AUDIO & LIBRARY") {
+                SettingsActionRow(
+                    iconRes = Lucide.SlidersVertical,
+                    title = "Sound Studio",
+                    subtitle = "10-band equalizer, profiles, and listening stats",
+                    onClick = onOpenStudio,
                 )
-                Spacer(Modifier.height(10.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsActionRow(
                     iconRes = Lucide.RefreshCw,
@@ -300,7 +298,7 @@ private fun SettingsBand(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 22.dp),
+            .padding(horizontal = 24.dp, vertical = 24.dp),
     ) {
         Text(
             text = title,
@@ -330,7 +328,7 @@ private fun SettingsToggleRow(
             Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        PrecisionSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

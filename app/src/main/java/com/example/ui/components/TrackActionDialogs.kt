@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -181,6 +182,7 @@ fun EditTrackMetadataDialog(
         shape = RectangleShape,
         containerColor = MaterialTheme.colorScheme.background,
         tonalElevation = 0.dp,
+        modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant),
         title = {
             Text(
                 text = if (isSingle) "Edit Metadata" else "Edit ${tracks.size} Songs",
@@ -274,7 +276,7 @@ fun EditTrackMetadataDialog(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "Reset to original",
+                                text = "RESET TO ORIGINAL",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -297,7 +299,7 @@ fun EditTrackMetadataDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, shape = RectangleShape) {
-                Text("Cancel", style = MaterialTheme.typography.titleSmall)
+                Text("CANCEL", style = MaterialTheme.typography.labelLarge)
             }
         },
     )
@@ -324,6 +326,7 @@ fun DeleteTracksDialog(
         shape = RectangleShape,
         containerColor = MaterialTheme.colorScheme.background,
         tonalElevation = 0.dp,
+        modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant),
         icon = {
             Icon(
                 painter = painterResource(Lucide.Trash2),
@@ -387,14 +390,14 @@ fun DeleteTracksDialog(
                     .testTag("confirm_delete_button"),
             ) {
                 Text(
-                    text = if (hasDeviceFiles) "Delete file${if (deviceTracks.size > 1) "s" else ""}" else "Remove",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    text = if (hasDeviceFiles) "DELETE FILE${if (deviceTracks.size > 1) "S" else ""}" else "REMOVE",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.0.sp, fontSize = 13.sp),
                 )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, shape = RectangleShape) {
-                Text("Cancel", style = MaterialTheme.typography.titleSmall)
+                Text("CANCEL", style = MaterialTheme.typography.labelLarge)
             }
         },
     )
@@ -416,6 +419,7 @@ fun BatchPlaylistPickerDialog(
         shape = RectangleShape,
         containerColor = MaterialTheme.colorScheme.background,
         tonalElevation = 0.dp,
+        modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant),
         title = {
             Text(
                 text = if (songCount == 1) "Add to Playlist" else "Add $songCount Songs",
@@ -445,12 +449,12 @@ fun BatchPlaylistPickerDialog(
         },
         confirmButton = {
             TextButton(onClick = onCreateNew, shape = RectangleShape) {
-                Text("New Playlist", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text("NEW PLAYLIST", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, shape = RectangleShape) {
-                Text("Close", style = MaterialTheme.typography.titleSmall)
+                Text("CLOSE", style = MaterialTheme.typography.labelLarge)
             }
         },
     )

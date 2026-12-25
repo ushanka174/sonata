@@ -11,8 +11,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -20,79 +20,110 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.IntOffset
 
 /**
- * Shared precision motion tokens for Sonata:
- * silky exponential ease-out curves paired with restrained, well-damped springs.
+ * Flagship physics-based motion tokens for Sonata:
+ * velocity-preserving springs for interactive elements, gesture tracking,
+ * and spatial depth transitions instead of rigid legacy duration tweens.
  */
 object SonataMotion {
-    val EaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
-    val EaseInOut = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+    val EaseOut = CubicBezierEasing(0.20f, 1.0f, 0.30f, 1.0f)
+    val EaseInOut = CubicBezierEasing(0.32f, 0.72f, 0.0f, 1.0f)
 
-    const val DurationFast = 180
-    const val DurationMedium = 280
-    const val DurationSlow = 400
+    const val DurationFast = 150
+    const val DurationMedium = 240
+    const val DurationSlow = 360
 
-    fun <T> snappySpring() = spring<T>(
-        dampingRatio = 0.78f,
-        stiffness = 460f,
+    /** Micro-feedback: switches, tab expansion, hearts, active indicators. */
+    fun <T> microSpring() = spring<T>(
+        dampingRatio = 0.80f,
+        stiffness = 480f,
     )
 
-    fun <T> smoothSpring() = spring<T>(
-        dampingRatio = 0.88f,
+    /** Snappy tactile response for buttons, indicators, and selection bars. */
+    fun <T> snappySpring() = spring<T>(
+        dampingRatio = 0.78f,
+        stiffness = 420f,
+    )
+
+    /** Fluid drag/gesture settling for sheets and mini-player reveal. */
+    fun <T> gestureSpring() = spring<T>(
+        dampingRatio = 0.86f,
         stiffness = 280f,
     )
 
-    fun <T> gentleSpring() = spring<T>(
-        dampingRatio = Spring.DampingRatioLowBouncy,
-        stiffness = 320f,
+    /** Weighty spatial motion for full-screen transitions & background depth recession. */
+    fun <T> macroSpring() = spring<T>(
+        dampingRatio = 0.88f,
+        stiffness = 240f,
     )
 
-    /** Smooth cross-fade with subtle upward drift for primary screens & tabs. */
-    fun screenTransition(): ContentTransform =
-        (fadeIn(tween(DurationMedium, easing = EaseOut)) +
-            slideInVertically(tween(DurationMedium, easing = EaseOut)) { it / 28 }) togetherWith
-            fadeOut(tween(DurationFast, easing = EaseInOut))
+    /** Smooth general-purpose spring. */
+    fun <T> smoothSpring() = spring<T>(
+        dampingRatio = 0.86f,
+        stiffness = 300f,
+    )
 
-    /** Crisp icon morph for play/pause, favorite heart, and toggle icons. */
+    /** Subtle playful overshoot reserved exclusively for micro confirmations (like favorite heart). */
+    fun <T> gentleSpring() = spring<T>(
+        dampingRatio = Spring.DampingRatioLowBouncy,
+        stiffness = 360f,
+    )
+
+    /** IntOffset spring helper for sliding sheets/bars cleanly. */
+    fun sheetSpring() = spring<IntOffset>(
+        dampingRatio = 0.88f,
+        stiffness = 290f,
+    )
+
+    /**
+     * Directional spatial transition for primary screens:
+     * subtle depth scale + crisp fade + physics-driven horizontal drift (no clunky vertical bounce).
+     */
+    fun screenTransition(forward: Boolean = true): ContentTransform {
+        val dir = if (forward) 1 else -1
+        return (fadeIn(tween(180, easing = EaseOut)) +
+            scaleIn(spring(dampingRatio = 0.9f, stiffness = 360f), initialScale = 0.975f) +
+            slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 360f)) { (it * 0.05f * dir).toInt() }) togetherWith
+            (fadeOut(tween(120, easing = EaseInOut)) +
+                scaleOut(tween(140, easing = EaseInOut), targetScale = 0.985f) +
+                slideOutHorizontally(tween(140, easing = EaseInOut)) { (-it * 0.03f * dir).toInt() })
+    }
+
+    /** Crisp icon morph with fast scale spring for play/pause, favorite heart, and toggles. */
     fun iconTransition(): ContentTransform =
-        (fadeIn(tween(150, easing = EaseOut)) +
-            scaleIn(tween(180, easing = EaseOut), initialScale = 0.72f)) togetherWith
-            (fadeOut(tween(110, easing = EaseInOut)) +
-                scaleOut(tween(130, easing = EaseInOut), targetScale = 0.72f))
+        (fadeIn(tween(120, easing = EaseOut)) +
+            scaleIn(spring(dampingRatio = 0.72f, stiffness = 520f), initialScale = 0.65f)) togetherWith
+            (fadeOut(tween(90, easing = EaseInOut)) +
+                scaleOut(tween(90, easing = EaseInOut), targetScale = 0.65f))
 
-    /** Horizontal slide-fade for segmented sub-tabs (e.g. Library filters, Studio tabs). */
+    /** Fluid horizontal spring-slide for segmented sub-tabs (Library filters, Studio tabs). */
     fun AnimatedContentTransitionScope<Int>.subTabTransition(): ContentTransform {
         val forward = targetState >= initialState
         val offsetSign = if (forward) 1 else -1
-        return (fadeIn(tween(240, easing = EaseOut)) +
-            slideInHorizontallyCompat(offsetSign)) togetherWith
-            (fadeOut(tween(150, easing = EaseInOut)) +
-                slideOutHorizontallyCompat(-offsetSign))
+        return (fadeIn(tween(180, easing = EaseOut)) +
+            slideInHorizontally(spring(dampingRatio = 0.88f, stiffness = 380f)) { width ->
+                (width * 0.06f * offsetSign).toInt()
+            }) togetherWith
+            (fadeOut(tween(110, easing = EaseInOut)) +
+                slideOutHorizontally(tween(130, easing = EaseInOut)) { width ->
+                    (-width * 0.04f * offsetSign).toInt()
+                })
     }
-
-    private fun slideInHorizontallyCompat(sign: Int) =
-        androidx.compose.animation.slideInHorizontally(tween(240, easing = EaseOut)) { width ->
-            (width * 0.08f * sign).toInt()
-        }
-
-    private fun slideOutHorizontallyCompat(sign: Int) =
-        androidx.compose.animation.slideOutHorizontally(tween(160, easing = EaseInOut)) { width ->
-            (width * 0.06f * sign).toInt()
-        }
 }
 
 /**
- * Adds a subtle, silky spring scale response when a control is pressed.
+ * Adds a crisp, GPU-only spring compression response when a control is pressed.
  */
 fun Modifier.pressScale(
     interactionSource: MutableInteractionSource,
-    pressedScale: Float = 0.96f,
+    pressedScale: Float = 0.95f,
 ): Modifier = composed {
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) pressedScale else 1f,
-        animationSpec = SonataMotion.snappySpring(),
+        animationSpec = SonataMotion.microSpring(),
         label = "press_scale",
     )
     graphicsLayer {

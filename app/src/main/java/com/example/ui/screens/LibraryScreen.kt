@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -156,7 +157,7 @@ fun LibraryScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = if (selecting) 8.dp else 20.dp, vertical = 14.dp),
+                        .padding(start = if (selecting) 12.dp else 24.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -215,7 +216,7 @@ fun LibraryScreen(
                             Column {
                                 Text(
                                     text = "Library",
-                                    style = MaterialTheme.typography.displayMedium,
+                                    style = MaterialTheme.typography.headlineMedium,
                                     color = MaterialTheme.colorScheme.onBackground,
                                 )
                                 Text(
@@ -243,14 +244,41 @@ fun LibraryScreen(
                                     IconButton(onClick = { showSortMenu = true }, modifier = Modifier.testTag("library_sort_button")) {
                                         Icon(painterResource(Lucide.ArrowUpDown), contentDescription = "Sort tracks", modifier = Modifier.size(20.dp))
                                     }
-                                    DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
+                                    DropdownMenu(
+                                        expanded = showSortMenu,
+                                        onDismissRequest = { showSortMenu = false },
+                                        shape = RectangleShape,
+                                        containerColor = MaterialTheme.colorScheme.background,
+                                        tonalElevation = 0.dp,
+                                        shadowElevation = 0.dp,
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    ) {
                                         LibrarySort.entries.forEach { mode ->
+                                            val isSelected = mode == sortMode
                                             DropdownMenuItem(
                                                 text = {
-                                                    Text(
-                                                        text = mode.name.lowercase().replaceFirstChar { it.uppercase() } +
-                                                            if (mode == sortMode) " ✓" else "",
-                                                    )
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        Text(
+                                                            text = mode.name,
+                                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                                            ),
+                                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                                        )
+                                                        if (isSelected) {
+                                                            Spacer(Modifier.width(12.dp))
+                                                            Icon(
+                                                                painter = painterResource(Lucide.Check),
+                                                                contentDescription = null,
+                                                                tint = MaterialTheme.colorScheme.primary,
+                                                                modifier = Modifier.size(15.dp),
+                                                            )
+                                                        }
+                                                    }
                                                 },
                                                 onClick = {
                                                     onSortChange(mode)
@@ -275,7 +303,7 @@ fun LibraryScreen(
                     artUri = activeAlbum.artUri,
                     onPlayAll = { activeAlbum.tracks.firstOrNull()?.let { onPlayTrack(it, activeAlbum.tracks) } },
                 )
-                LazyColumn(contentPadding = PaddingValues(bottom = 110.dp)) {
+                LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
                     items(activeAlbum.tracks, key = { it.id }) { track ->
                         TrackRow(
                             track = track,
@@ -304,7 +332,7 @@ fun LibraryScreen(
                     artUri = activeArtist.artUri,
                     onPlayAll = { activeArtist.tracks.firstOrNull()?.let { onPlayTrack(it, activeArtist.tracks) } },
                 )
-                LazyColumn(contentPadding = PaddingValues(bottom = 110.dp)) {
+                LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
                     items(activeArtist.tracks, key = { it.id }) { track ->
                         TrackRow(
                             track = track,
@@ -335,7 +363,7 @@ fun LibraryScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                        .padding(start = 24.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -356,7 +384,7 @@ fun LibraryScreen(
                     }
                 }
                 if (playlistTracks.isNotEmpty()) {
-                    Box(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                    Box(modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp)) {
                         PrecisionPrimaryButton(
                             label = "Play Playlist",
                             onClick = { onPlayTrack(playlistTracks.first(), playlistTracks) },
@@ -368,7 +396,7 @@ fun LibraryScreen(
                 if (playlistTracks.isEmpty()) {
                     EmptyFilterMessage("Playlist is empty", "Tap ⋮ on any track to add it here.")
                 } else {
-                    LazyColumn(contentPadding = PaddingValues(bottom = 110.dp)) {
+                    LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
                         items(playlistTracks, key = { it.id }) { track ->
                             TrackRow(
                                 track = track,
@@ -412,12 +440,12 @@ fun LibraryScreen(
                     singleLine = true,
                     shape = RectangleShape,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.onSurface,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
+                        .padding(horizontal = 24.dp)
                         .testTag("library_search_input"),
                 )
 
@@ -427,7 +455,7 @@ fun LibraryScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
+                        .padding(horizontal = 24.dp),
                 ) {
                     LibraryFilter.entries.forEach { tab ->
                         val active = filter == tab
@@ -461,8 +489,8 @@ fun LibraryScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth(lineFraction)
-                                    .height(2.dp)
-                                    .background(MaterialTheme.colorScheme.onSurface),
+                                    .height(2.5.dp)
+                                    .background(MaterialTheme.colorScheme.primary),
                             )
                         }
                     }
@@ -480,7 +508,7 @@ fun LibraryScreen(
                         if (tracks.isEmpty()) {
                             EmptyFilterMessage("No matching tracks", "Try a different query or import audio files.")
                         } else {
-                            LazyColumn(contentPadding = PaddingValues(bottom = 110.dp)) {
+                            LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
                                 items(tracks, key = { it.id }) { track ->
                                     TrackRow(
                                         track = track,
@@ -510,8 +538,8 @@ fun LibraryScreen(
                             EmptyFilterMessage("No albums yet", "Add music to populate the album grid.")
                         } else {
                             LazyVerticalGrid(
-                                columns = GridCells.Adaptive(160.dp),
-                                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 110.dp, top = 16.dp),
+                                columns = GridCells.Adaptive(156.dp),
+                                contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 32.dp, top = 16.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
@@ -519,6 +547,7 @@ fun LibraryScreen(
                                     Column(
                                         modifier = Modifier
                                             .background(MaterialTheme.colorScheme.surfaceContainer)
+                                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                             .clickable { selectedAlbumName = album.name },
                                     ) {
                                         AlbumArt(
@@ -554,14 +583,14 @@ fun LibraryScreen(
                         if (artists.isEmpty()) {
                             EmptyFilterMessage("No artists yet", "Scan or import music files.")
                         } else {
-                            LazyColumn(contentPadding = PaddingValues(bottom = 110.dp)) {
+                            LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
                                 items(artists, key = { it.name }) { artist ->
                                     Column {
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clickable { selectedArtistName = artist.name }
-                                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                                                .padding(horizontal = 24.dp, vertical = 14.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             Box(
@@ -596,7 +625,7 @@ fun LibraryScreen(
                                         }
                                         HorizontalDivider(
                                             color = MaterialTheme.colorScheme.outlineVariant,
-                                            modifier = Modifier.padding(horizontal = 20.dp),
+                                            modifier = Modifier.padding(horizontal = 24.dp),
                                         )
                                     }
                                 }
@@ -608,14 +637,14 @@ fun LibraryScreen(
                         if (playlists.isEmpty()) {
                             EmptyFilterMessage("No playlists yet", "Tap + to create a local playlist.")
                         } else {
-                            LazyColumn(contentPadding = PaddingValues(bottom = 110.dp)) {
+                            LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
                                 items(playlists, key = { it.id }) { pl ->
                                     Column {
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clickable { selectedPlaylistId = pl.id }
-                                                .padding(horizontal = 20.dp, vertical = 16.dp),
+                                                .padding(horizontal = 24.dp, vertical = 16.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             Box(
@@ -646,7 +675,7 @@ fun LibraryScreen(
                                         }
                                         HorizontalDivider(
                                             color = MaterialTheme.colorScheme.outlineVariant,
-                                            modifier = Modifier.padding(horizontal = 20.dp),
+                                            modifier = Modifier.padding(horizontal = 24.dp),
                                         )
                                     }
                                 }
@@ -664,7 +693,7 @@ fun LibraryScreen(
             exit = scaleOut(tween(120), targetScale = 0.6f) + fadeOut(tween(120)),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 92.dp),
+                .padding(end = 24.dp, bottom = 24.dp),
         ) {
             FloatingActionButton(
                 onClick = { showCreatePlaylistDialog = true },
@@ -719,7 +748,7 @@ private fun DetailHeaderBand(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(20.dp),
+            .padding(24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AlbumArt(artUri = artUri, contentDescription = title, size = 80.dp)
@@ -772,11 +801,17 @@ fun PlaylistEditorDialog(
     var name by remember { mutableStateOf(initialName) }
     var desc by remember { mutableStateOf(initialDescription) }
 
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = MaterialTheme.colorScheme.onSurface,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+    )
+
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RectangleShape,
         containerColor = MaterialTheme.colorScheme.background,
         tonalElevation = 0.dp,
+        modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant),
         icon = { Icon(painterResource(Lucide.ListPlus), contentDescription = null, modifier = Modifier.size(22.dp)) },
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         text = {
@@ -787,6 +822,7 @@ fun PlaylistEditorDialog(
                     label = { Text("Playlist name") },
                     singleLine = true,
                     shape = RectangleShape,
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth().testTag("playlist_name_input"),
                 )
                 OutlinedTextField(
@@ -795,6 +831,7 @@ fun PlaylistEditorDialog(
                     label = { Text("Description (optional)") },
                     singleLine = true,
                     shape = RectangleShape,
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
