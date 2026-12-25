@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Sonata</string>
+    <string name="credits_creator_name">Eldar</string>
+    <string name="credits_creator_role">Creator &amp; Lead</string>
+    <string name="privacy_tagline">100% Local • Zero Ads • Zero Trackers</string>
+    <string name="cd_app_icon">Sonata app icon</string>
+    <string name="cd_play_pause">Play or pause</string>
+    <string name="cd_previous_track">Previous track</string>
+    <string name="cd_next_track">Next track</string>
+    <string name="cd_shuffle">Toggle shuffle</string>
+    <string name="cd_repeat">Cycle repeat mode</string>
+    <string name="cd_favorite">Toggle favorite</string>
+    <string name="cd_album_art">Album artwork</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_more_options">More options</string>
+    <string name="cd_search">Search library</string>
+    <string name="cd_clear_search">Clear search</string>
+</resources>

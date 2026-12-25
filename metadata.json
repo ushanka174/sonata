@@ -1,0 +1,6 @@
+{
+  "name": "Sonata",
+  "description": "Offline-first audiophile music player with Media3 playback, 10-band equalizer, synced lyrics, playlists, and listening stats. Created by Eldar.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
