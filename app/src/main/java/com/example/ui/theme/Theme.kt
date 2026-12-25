@@ -1,120 +1,263 @@
 package com.example.ui.theme
 
 import android.app.Activity
-import android.os.Build
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.example.R
 import com.example.data.model.ThemeMode
 
-private val PrecisionLightScheme = lightColorScheme(
-    primary = BrandBlue,
-    onPrimary = OnPrimary,
-    primaryContainer = SurfaceDark,
-    onPrimaryContainer = OnDark,
-    secondary = Ink,
-    onSecondary = OnPrimary,
-    secondaryContainer = SurfaceStrong,
-    onSecondaryContainer = Ink,
-    tertiary = BrandBlueActive,
-    onTertiary = OnPrimary,
-    tertiaryContainer = SurfaceCard,
-    onTertiaryContainer = Ink,
-    background = CanvasWhite,
-    onBackground = Ink,
-    surface = CanvasWhite,
-    onSurface = Ink,
-    surfaceVariant = SurfaceCard,
-    onSurfaceVariant = Muted,
-    surfaceContainerLowest = CanvasWhite,
-    surfaceContainerLow = SurfaceSoft,
-    surfaceContainer = SurfaceCard,
-    surfaceContainerHigh = SurfaceStrong,
-    surfaceContainerHighest = SurfaceStrong,
-    outline = HairlineStrong,
-    outlineVariant = Hairline,
-    error = SemanticError,
-    onError = OnPrimary,
+val UniversalSans = FontFamily(
+    Font(R.font.dm_sans, FontWeight.Normal),
+    Font(R.font.dm_sans, FontWeight.Medium),
+    Font(R.font.dm_sans, FontWeight.SemiBold),
+    Font(R.font.dm_sans, FontWeight.Bold),
 )
 
-private val PrecisionDarkScheme = darkColorScheme(
-    primary = BrandBlueOnDark,
-    onPrimary = OnPrimary,
-    primaryContainer = SurfaceDarkElevated,
-    onPrimaryContainer = OnDark,
-    secondary = OnDark,
-    onSecondary = SurfaceDark,
-    secondaryContainer = SurfaceDarkElevated,
-    onSecondaryContainer = OnDark,
-    tertiary = StripeBlueLight,
-    onTertiary = OnPrimary,
-    tertiaryContainer = SurfaceDarkElevated,
-    onTertiaryContainer = OnDark,
-    background = SurfaceDark,
-    onBackground = OnDark,
-    surface = SurfaceDark,
-    onSurface = OnDark,
-    surfaceVariant = SurfaceDarkElevated,
-    onSurfaceVariant = OnDarkSoft,
-    surfaceContainerLowest = SurfaceDark,
-    surfaceContainerLow = SurfaceDarkDeep,
-    surfaceContainer = SurfaceDarkElevated,
-    surfaceContainerHigh = SurfaceDarkHighest,
-    surfaceContainerHighest = SurfaceDarkHighest,
-    outline = HairlineDark,
-    outlineVariant = HairlineDark,
-    error = SemanticErrorOnDark,
-    onError = OnPrimary,
+val TelemetryMono = FontFamily(
+    Font(R.font.jetbrains_mono, FontWeight.Normal),
+    Font(R.font.jetbrains_mono, FontWeight.Medium),
 )
 
-// Binary precision geometry: 0.dp rectangular everywhere (circles only explicitly on icon buttons/avatars).
-private val PrecisionShapes = Shapes(
-    extraSmall = RoundedCornerShape(0.dp),
-    small = RoundedCornerShape(0.dp),
-    medium = RoundedCornerShape(0.dp),
-    large = RoundedCornerShape(0.dp),
-    extraLarge = RoundedCornerShape(0.dp),
+@Immutable
+data class TeslaColors(
+    val isDark: Boolean,
+    val background: Color,
+    val surface: Color,
+    val surfaceElevated: Color,
+    val surfaceSubtle: Color,
+    val divider: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val textMuted: Color,
+    val iconActive: Color,
+    val iconInactive: Color,
+    val controlFill: Color,
+    val controlFillActive: Color,
+    val onControlActive: Color,
+    val accentBlue: Color,
+    val accentGreen: Color,
+    val accentAmber: Color,
+    val accentRed: Color,
+    val scrim: Color,
 )
 
-@Composable
-private fun ColorScheme.animated(): ColorScheme {
-    val spec = tween<Color>(durationMillis = 260, easing = SonataMotion.EaseOut)
-    val animPrimary by animateColorAsState(primary, spec, label = "c_primary")
-    val animBackground by animateColorAsState(background, spec, label = "c_bg")
-    val animOnBackground by animateColorAsState(onBackground, spec, label = "c_on_bg")
-    val animSurface by animateColorAsState(surface, spec, label = "c_surface")
-    val animOnSurface by animateColorAsState(onSurface, spec, label = "c_on_surface")
-    val animOnSurfaceVariant by animateColorAsState(onSurfaceVariant, spec, label = "c_on_sv")
-    val animContainer by animateColorAsState(surfaceContainer, spec, label = "c_container")
-    val animContainerLow by animateColorAsState(surfaceContainerLow, spec, label = "c_container_low")
-    val animOutline by animateColorAsState(outlineVariant, spec, label = "c_outline")
-    return copy(
-        primary = animPrimary,
-        background = animBackground,
-        onBackground = animOnBackground,
-        surface = animSurface,
-        onSurface = animOnSurface,
-        onSurfaceVariant = animOnSurfaceVariant,
-        surfaceContainer = animContainer,
-        surfaceContainerLow = animContainerLow,
-        outlineVariant = animOutline,
+private val TeslaDarkColors = TeslaColors(
+    isDark = true,
+    background = Color(0xFF000000),
+    surface = Color(0xFF171A20),
+    surfaceElevated = Color(0xFF1E2128),
+    surfaceSubtle = Color(0xFF111317),
+    divider = Color(0xFF23262C),
+    textPrimary = Color(0xFFFFFFFF),
+    textSecondary = Color(0xFF9EA2AA),
+    textMuted = Color(0xFF5C5E62),
+    iconActive = Color(0xFFFFFFFF),
+    iconInactive = Color(0xFF6E7177),
+    controlFill = Color(0xFF1E2127),
+    controlFillActive = Color(0xFFFFFFFF),
+    onControlActive = Color(0xFF000000),
+    accentBlue = Color(0xFF3E6AE1),
+    accentGreen = Color(0xFF2BB673),
+    accentAmber = Color(0xFFE5A93C),
+    accentRed = Color(0xFFE31937),
+    scrim = Color(0xB8000000),
+)
+
+private val TeslaLightColors = TeslaColors(
+    isDark = false,
+    background = Color(0xFFFFFFFF),
+    surface = Color(0xFFF4F4F4),
+    surfaceElevated = Color(0xFFEAEAEB),
+    surfaceSubtle = Color(0xFFF9F9FA),
+    divider = Color(0xFFE1E2E5),
+    textPrimary = Color(0xFF171A20),
+    textSecondary = Color(0xFF5C5E62),
+    textMuted = Color(0xFF8E9299),
+    iconActive = Color(0xFF171A20),
+    iconInactive = Color(0xFF8E9299),
+    controlFill = Color(0xFFEEEEF0),
+    controlFillActive = Color(0xFF171A20),
+    onControlActive = Color(0xFFFFFFFF),
+    accentBlue = Color(0xFF3E6AE1),
+    accentGreen = Color(0xFF1D9E5E),
+    accentAmber = Color(0xFFC98712),
+    accentRed = Color(0xFFD91833),
+    scrim = Color(0x7A000000),
+)
+
+@Immutable
+data class TeslaTypography(
+    val heroTitle: TextStyle,
+    val screenTitle: TextStyle,
+    val sectionTitle: TextStyle,
+    val rowTitle: TextStyle,
+    val rowSubtitle: TextStyle,
+    val body: TextStyle,
+    val bodyMuted: TextStyle,
+    val label: TextStyle,
+    val button: TextStyle,
+    val caption: TextStyle,
+    val metricLarge: TextStyle,
+    val metricMedium: TextStyle,
+    val mono: TextStyle,
+    val monoSmall: TextStyle,
+)
+
+private fun buildTypography(colors: TeslaColors): TeslaTypography = TeslaTypography(
+    heroTitle = TextStyle(
+        fontFamily = UniversalSans,
+        fontWeight = FontWeight.Medium,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.5).sp,
+        color = colors.textPrimary,
+    ),
+    screenTitle = TextStyle(
+        fontFamily = UniversalSans,
+        fontWeight = FontWeight.Medium,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.3).sp,
+        color = colors.textPrimary,
+    ),
+    sectionTitle = TextStyle(
+        fontFamily = UniversalSans,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.1.sp,
+        color = colors.textSecondary,
+    ),
+    rowTitle = TextStyle(
+        fontFamily = UniversalSans,
+        fontWeight = FontWeight.Medium,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        letterSpacing = (-0.1).sp,
+        color = colors.textPrimary,
+    ),
+    rowSubtitle = TextStyle(
+        fontFamily = UniversalSans,
+        fontWeight = FontWeight.Normal,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        color = colors.textSecondary,
+    ),
+    body = TextStyle(
+        fontFamily = UniversalSans,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        color = colors.textPrimary,
+    ),
+    bodyMuted = TextStyle(
+        fontFamily = UniversalSans,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        color = colors.textSecondary,
+    ),
+    label = TextStyle(
+        fontFamily = UniversalSans,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        color = colors.textSecondary,
+    ),
+    button = TextStyle(
+        fontFamily = UniversalSans,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.1.sp,
+        color = colors.textPrimary,
+    ),
+    caption = TextStyle(
+        fontFamily = UniversalSans,
+        fontWeight = FontWeight.Normal,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        color = colors.textMuted,
+    ),
+    metricLarge = TextStyle(
+        fontFamily = TelemetryMono,
+        fontWeight = FontWeight.Medium,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.5).sp,
+        fontFeatureSettings = "tnum",
+        color = colors.textPrimary,
+    ),
+    metricMedium = TextStyle(
+        fontFamily = TelemetryMono,
+        fontWeight = FontWeight.Medium,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        fontFeatureSettings = "tnum",
+        color = colors.textPrimary,
+    ),
+    mono = TextStyle(
+        fontFamily = TelemetryMono,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontFeatureSettings = "tnum",
+        color = colors.textSecondary,
+    ),
+    monoSmall = TextStyle(
+        fontFamily = TelemetryMono,
+        fontWeight = FontWeight.Normal,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        fontFeatureSettings = "tnum",
+        color = colors.textMuted,
+    ),
+)
+
+object TeslaMotion {
+    val fastFloat = spring<Float>(
+        dampingRatio = 0.88f,
+        stiffness = 700f,
     )
+    val fastOffset = spring<IntOffset>(
+        dampingRatio = 0.9f,
+        stiffness = 620f,
+    )
+    val panelFloat = spring<Float>(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 560f,
+    )
+}
+
+val LocalTeslaColors = staticCompositionLocalOf { TeslaDarkColors }
+val LocalTeslaTypography = staticCompositionLocalOf { buildTypography(TeslaDarkColors) }
+
+object SonataUI {
+    val colors: TeslaColors
+        @Composable get() = LocalTeslaColors.current
+    val type: TeslaTypography
+        @Composable get() = LocalTeslaTypography.current
 }
 
 @Composable
@@ -129,6 +272,9 @@ fun SonataTheme(
         ThemeMode.LIGHT -> false
     }
 
+    val colors = if (isDark) TeslaDarkColors else TeslaLightColors
+    val typography = buildTypography(colors)
+
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -139,19 +285,80 @@ fun SonataTheme(
         }
     }
 
-    val rawScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        isDark -> PrecisionDarkScheme
-        else -> PrecisionLightScheme
+    val selectionColors = TextSelectionColors(
+        handleColor = colors.accentBlue,
+        backgroundColor = colors.accentBlue.copy(alpha = 0.28f),
+    )
+
+    val indication = remember(colors.textPrimary) {
+        TeslaPressIndication(colors.textPrimary)
     }
 
-    MaterialTheme(
-        colorScheme = rawScheme.animated(),
-        typography = SonataTypography,
-        shapes = PrecisionShapes,
-        content = content,
-    )
+    // No MaterialTheme wrapper — pure custom monochrome Tesla design system
+    CompositionLocalProvider(
+        LocalTeslaColors provides colors,
+        LocalTeslaTypography provides typography,
+        LocalTextSelectionColors provides selectionColors,
+        LocalIndication provides indication,
+    ) {
+        content()
+    }
+}
+
+private class TeslaPressIndication(
+    private val tintColor: Color,
+) : androidx.compose.foundation.IndicationNodeFactory {
+    override fun create(
+        interactionSource: androidx.compose.foundation.interaction.InteractionSource,
+    ): androidx.compose.ui.node.DelegatableNode = TeslaPressNode(interactionSource, tintColor)
+
+    override fun hashCode(): Int = tintColor.hashCode()
+    override fun equals(other: Any?): Boolean =
+        other is TeslaPressIndication && other.tintColor == tintColor
+}
+
+private class TeslaPressNode(
+    private val interactionSource: androidx.compose.foundation.interaction.InteractionSource,
+    private val tintColor: Color,
+) : androidx.compose.ui.Modifier.Node(), androidx.compose.ui.node.DrawModifierNode {
+    private var isPressed = false
+    private var isHovered = false
+
+    override fun onAttach() {
+        coroutineScope.launch {
+            interactionSource.interactions.collect { interaction ->
+                when (interaction) {
+                    is androidx.compose.foundation.interaction.PressInteraction.Press -> {
+                        isPressed = true
+                        invalidateDraw()
+                    }
+                    is androidx.compose.foundation.interaction.PressInteraction.Release,
+                    is androidx.compose.foundation.interaction.PressInteraction.Cancel -> {
+                        isPressed = false
+                        invalidateDraw()
+                    }
+                    is androidx.compose.foundation.interaction.HoverInteraction.Enter -> {
+                        isHovered = true
+                        invalidateDraw()
+                    }
+                    is androidx.compose.foundation.interaction.HoverInteraction.Exit -> {
+                        isHovered = false
+                        invalidateDraw()
+                    }
+                }
+            }
+        }
+    }
+
+    override fun androidx.compose.ui.graphics.drawscope.ContentDrawScope.draw() {
+        drawContent()
+        val alpha = when {
+            isPressed -> 0.09f
+            isHovered -> 0.04f
+            else -> 0f
+        }
+        if (alpha > 0f) {
+            drawRect(color = tintColor.copy(alpha = alpha))
+        }
+    }
 }

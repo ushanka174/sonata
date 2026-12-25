@@ -1,10 +1,10 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,40 +12,30 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.data.model.BUILT_IN_EQ_PRESETS
 import com.example.data.model.EqUiState
 import com.example.data.model.HEADPHONE_PROFILES
-import com.example.ui.components.PrecisionHorizontalSlider
-import com.example.ui.components.PrecisionSwitch
-import com.example.ui.components.PrecisionVerticalFader
-import com.example.ui.components.TricolorStripeDivider
-import com.example.ui.theme.BrandBlueOnDark
-import com.example.ui.theme.OnDark
-import com.example.ui.theme.OnDarkSoft
-import com.example.ui.theme.SurfaceDark
-import com.example.ui.theme.SurfaceDarkElevated
+import com.example.ui.components.TeslaHairline
+import com.example.ui.components.TeslaListRow
+import com.example.ui.components.TeslaSlider
+import com.example.ui.components.TeslaText
+import com.example.ui.components.TeslaToggle
+import com.example.ui.theme.SonataUI
 import kotlin.math.roundToInt
 
 @Composable
@@ -64,177 +54,135 @@ fun EqualizerScreen(
     onCrossfadeChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = SonataUI.colors
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.background)
             .testTag("equalizer_screen"),
-        contentPadding = PaddingValues(bottom = 40.dp),
+        contentPadding = PaddingValues(bottom = 52.dp),
     ) {
-        // Compact status + master toggle (parent StudioScreen provides the section tab bar)
+        // Master toggle row
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(
-                        text = "10-Band Equalizer",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
+            TeslaListRow(
+                title = "10-band equalizer",
+                subtitle = if (eqState.isHardwareAvailable) {
+                    "${eqState.hardwareBandCount}-band hardware DSP ready"
+                } else {
+                    "Attaches automatically on playback"
+                },
+                trailingContent = {
+                    TeslaToggle(
+                        checked = eqState.enabled,
+                        onCheckedChange = onToggleEnabled,
+                        modifier = Modifier.testTag("eq_master_switch"),
                     )
-                    Text(
-                        text = if (eqState.isHardwareAvailable) {
-                            "${eqState.hardwareBandCount}-band hardware DSP active"
-                        } else {
-                            "DSP attaches automatically on playback"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                PrecisionSwitch(
-                    checked = eqState.enabled,
-                    onCheckedChange = onToggleEnabled,
-                    modifier = Modifier.testTag("eq_master_switch"),
-                )
-            }
-            TricolorStripeDivider(height = 2.dp)
+                },
+            )
+            TeslaHairline()
         }
 
-        // Dark Navy Response Curve Band
+        // Preset strip
         item {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(SurfaceDark)
-                    .padding(horizontal = 24.dp, vertical = 24.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "FREQUENCY RESPONSE",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = OnDark,
-                    )
-                    Text(
-                        text = if (eqState.enabled) "ACTIVE" else "BYPASSED",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (eqState.enabled) BrandBlueOnDark else OnDarkSoft,
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                EqResponseCurveCanvas(
-                    bandsDb = if (eqState.enabled) effectiveBands else List(10) { 0f },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(132.dp)
-                        .background(SurfaceDarkElevated),
-                )
-            }
-        }
-
-        // Sharp Rectangular Preset Chips
-        item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 20.dp),
+                modifier = Modifier.padding(top = 18.dp, bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    text = "EQ PRESETS",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(horizontal = 24.dp),
+                TeslaText(
+                    text = "Presets",
+                    style = SonataUI.type.sectionTitle,
+                    modifier = Modifier.padding(horizontal = 20.dp),
                 )
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 24.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(BUILT_IN_EQ_PRESETS, key = { it.id }) { preset ->
-                        PrecisionFilterChip(
+                        val active = eqState.activePresetId == preset.id
+                        TeslaPillChip(
                             label = preset.name,
-                            selected = eqState.activePresetId == preset.id,
+                            selected = active,
                             onClick = { onSelectPreset(preset.id) },
                             modifier = Modifier.testTag("eq_preset_${preset.id}"),
                         )
                     }
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            TeslaHairline()
         }
 
-        // 10-Band Vertical Sliders
+        // Precision frequency bands
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = 8.dp, vertical = 20.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+            Column(
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TeslaText("Frequency response", style = SonataUI.type.sectionTitle)
+                    TeslaText(
+                        text = if (eqState.enabled) "Active" else "Bypassed",
+                        style = SonataUI.type.monoSmall,
+                        color = if (eqState.enabled) colors.accentGreen else colors.textMuted,
+                    )
+                }
                 eqState.bandLevelsDb.forEachIndexed { idx, value ->
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    val effective = effectiveBands.getOrElse(idx) { value }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            text = "%+.0f".format(value),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (value != 0f) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                        PrecisionVerticalFader(
-                            value = value,
-                            enabled = eqState.enabled,
-                            onValueChange = { onBandChange(idx, it) },
-                        )
-                        Text(
+                        TeslaText(
                             text = eqState.bandLabels.getOrElse(idx) { "" },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
+                            style = SonataUI.type.monoSmall,
+                            color = colors.textSecondary,
+                            modifier = Modifier.width(44.dp),
+                        )
+                        TeslaSlider(
+                            value = value,
+                            onValueChange = { onBandChange(idx, it) },
+                            valueRange = -12f..12f,
+                            enabled = eqState.enabled,
+                            activeColor = if (eqState.enabled) colors.accentBlue else colors.textMuted,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TeslaText(
+                            text = "%+.1f".format(effective),
+                            style = SonataUI.type.monoSmall,
+                            textAlign = TextAlign.End,
+                            color = if (effective != 0f && eqState.enabled) colors.accentBlue else colors.textMuted,
+                            modifier = Modifier.width(44.dp),
                         )
                     }
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            TeslaHairline()
         }
 
-        // AutoEQ Headphone Profiles
+        // Headphone compensation profiles
         item {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 20.dp),
+                modifier = Modifier.padding(top = 18.dp, bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                    Text(
-                        text = "HEADPHONE PROFILES (AUTOEQ)",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "Applies reference tonal compensation on top of your EQ curve.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                TeslaText(
+                    text = "Headphone profiles",
+                    style = SonataUI.type.sectionTitle,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 24.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(HEADPHONE_PROFILES, key = { it.id }) { profile ->
-                        PrecisionFilterChip(
+                        TeslaPillChip(
                             label = if (profile.id == "none") "Bypass" else "${profile.brand} ${profile.model}",
                             selected = eqState.activeHeadphoneId == profile.id,
                             onClick = { onSelectHeadphoneProfile(profile.id) },
@@ -242,48 +190,46 @@ fun EqualizerScreen(
                     }
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            TeslaHairline()
         }
 
-        // Dynamics & Engine
+        // Dynamics & playback engine sliders
         item {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 22.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(
-                    text = "DYNAMICS & ENGINE",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
+                TeslaText(
+                    text = "Dynamics & engine",
+                    style = SonataUI.type.sectionTitle,
+                    modifier = Modifier.padding(bottom = 6.dp),
                 )
-                LabeledSliderRow(
-                    label = "Bass Boost",
+                LabeledTeslaSlider(
+                    label = "Bass boost",
                     valueLabel = "${(eqState.bassBoostStrength * 100).roundToInt()}%",
                     value = eqState.bassBoostStrength,
                     range = 0f..1f,
                     enabled = eqState.enabled,
                     onValueChange = onBassBoostChange,
                 )
-                LabeledSliderRow(
-                    label = "Soundstage Virtualizer",
+                LabeledTeslaSlider(
+                    label = "Soundstage virtualizer",
                     valueLabel = "${(eqState.virtualizerStrength * 100).roundToInt()}%",
                     value = eqState.virtualizerStrength,
                     range = 0f..1f,
                     enabled = eqState.enabled,
                     onValueChange = onVirtualizerChange,
                 )
-                LabeledSliderRow(
-                    label = "Playback Speed",
+                LabeledTeslaSlider(
+                    label = "Playback speed",
                     valueLabel = "%.2f×".format(playbackSpeed),
                     value = playbackSpeed,
                     range = 0.5f..2.0f,
                     enabled = true,
                     onValueChange = { onPlaybackSpeedChange((it * 20f).roundToInt() / 20f) },
                 )
-                LabeledSliderRow(
-                    label = "Smooth Crossfade",
+                LabeledTeslaSlider(
+                    label = "Smooth crossfade",
                     valueLabel = if (crossfadeSeconds == 0) "Off" else "${crossfadeSeconds}s",
                     value = crossfadeSeconds.toFloat(),
                     range = 0f..12f,
@@ -296,33 +242,39 @@ fun EqualizerScreen(
 }
 
 @Composable
-fun PrecisionFilterChip(
+internal fun TeslaPillChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bg = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.background
-    val fg = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface
-    val border = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
-    Text(
-        text = label.uppercase(),
-        style = MaterialTheme.typography.labelSmall.copy(
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            letterSpacing = 0.8.sp,
-        ),
-        color = fg,
-        maxLines = 1,
+    val colors = SonataUI.colors
+    val shape = RoundedCornerShape(4.dp)
+    Box(
         modifier = modifier
-            .background(bg)
-            .border(1.dp, border)
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .background(if (selected) colors.controlFillActive else colors.surface)
+            .border(
+                width = 0.7.dp,
+                color = if (selected) colors.controlFillActive else colors.divider,
+                shape = shape,
+            )
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-    )
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        TeslaText(
+            text = label,
+            style = SonataUI.type.label,
+            color = if (selected) colors.onControlActive else colors.textSecondary,
+            maxLines = 1,
+        )
+    }
 }
 
 @Composable
-private fun LabeledSliderRow(
+private fun LabeledTeslaSlider(
     label: String,
     valueLabel: String,
     value: Float,
@@ -330,87 +282,27 @@ private fun LabeledSliderRow(
     enabled: Boolean,
     onValueChange: (Float) -> Unit,
 ) {
+    val colors = SonataUI.colors
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-            Text(valueLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            TeslaText(label, style = SonataUI.type.rowTitle, color = if (enabled) colors.textPrimary else colors.textMuted)
+            TeslaText(
+                text = valueLabel,
+                style = SonataUI.type.mono,
+                color = if (enabled) colors.accentBlue else colors.textMuted,
+            )
         }
-        PrecisionHorizontalSlider(
+        TeslaSlider(
             value = value,
             onValueChange = onValueChange,
             valueRange = range,
             enabled = enabled,
+            activeColor = if (enabled) colors.textPrimary else colors.textMuted,
         )
-    }
-}
-
-@Composable
-private fun EqResponseCurveCanvas(
-    bandsDb: List<Float>,
-    modifier: Modifier = Modifier,
-) {
-    val lineColor = BrandBlueOnDark
-    val gridColor = Color.White.copy(alpha = 0.12f)
-    val zeroColor = Color.White.copy(alpha = 0.30f)
-
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val padH = 14.dp.toPx()
-        val midY = h / 2f
-
-        listOf(0.25f, 0.5f, 0.75f).forEach { frac ->
-            val y = h * frac
-            drawLine(
-                color = if (frac == 0.5f) zeroColor else gridColor,
-                start = Offset(0f, y),
-                end = Offset(w, y),
-                strokeWidth = 1.dp.toPx(),
-            )
-        }
-
-        if (bandsDb.isEmpty()) return@Canvas
-
-        val pts = bandsDb.mapIndexed { idx, db ->
-            val x = padH + (w - padH * 2f) * (idx.toFloat() / (bandsDb.size - 1).coerceAtLeast(1))
-            val normalized = (db.coerceIn(-12f, 12f) / 12f)
-            val y = midY - normalized * (midY - 14.dp.toPx())
-            Offset(x, y)
-        }
-
-        val curvePath = Path().apply {
-            moveTo(pts.first().x, pts.first().y)
-            for (i in 0 until pts.size - 1) {
-                val p0 = pts[i]
-                val p1 = pts[i + 1]
-                val midX = (p0.x + p1.x) / 2f
-                cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
-            }
-        }
-
-        val fillPath = Path().apply {
-            addPath(curvePath)
-            lineTo(pts.last().x, h)
-            lineTo(pts.first().x, h)
-            close()
-        }
-
-        drawPath(
-            path = fillPath,
-            brush = Brush.verticalGradient(
-                listOf(lineColor.copy(alpha = 0.32f), Color.Transparent)
-            ),
-        )
-        drawPath(
-            path = curvePath,
-            color = lineColor,
-            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Butt),
-        )
-        pts.forEach { p ->
-            drawCircle(color = Color.White, radius = 3.dp.toPx(), center = p)
-        }
+        Spacer(Modifier.height(2.dp))
     }
 }

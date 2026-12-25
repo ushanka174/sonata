@@ -2,21 +2,14 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +21,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -36,30 +30,37 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -67,31 +68,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.audio.PlaybackUiState
 import com.example.data.model.RepeatMode
 import com.example.data.model.Track
 import com.example.data.model.formatDuration
-import androidx.compose.ui.res.painterResource
 import com.example.ui.LyricsUiState
 import com.example.ui.components.AlbumArt
 import com.example.ui.components.FormatBadge
-import com.example.ui.components.Lucide
-import com.example.ui.components.PrecisionPrimaryButton
-import com.example.ui.components.WaveformScrubber
-import com.example.ui.theme.BrandBlue
-import com.example.ui.theme.BrandBlueActive
-import com.example.ui.theme.BrandBlueOnDark
-import com.example.ui.theme.OnDark
-import com.example.ui.theme.OnDarkSoft
-import com.example.ui.theme.SonataMotion
-import com.example.ui.theme.SurfaceDark
-import com.example.ui.theme.SurfaceDarkElevated
-import com.example.ui.theme.pressScale
+import com.example.ui.components.TeslaActionButton
+import com.example.ui.components.TeslaButtonVariant
+import com.example.ui.components.TeslaHairline
+import com.example.ui.components.TeslaIcon
+import com.example.ui.components.TeslaIconButton
+import com.example.ui.components.TeslaListRow
+import com.example.ui.components.TeslaSegmentedBar
+import com.example.ui.components.TeslaSheetOverlay
+import com.example.ui.components.TeslaSlider
+import com.example.ui.components.TeslaText
+import com.example.ui.theme.SonataUI
 
-private enum class NowPlayingPane { ART, LYRICS, QUEUE }
+private enum class NowPlayingPane(val label: String) {
+    ART("Art"),
+    LYRICS("Lyrics"),
+    QUEUE("Queue"),
+}
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NowPlayingSheet(
     playback: PlaybackUiState,
@@ -114,132 +118,125 @@ fun NowPlayingSheet(
 ) {
     BackHandler(onBack = onClose)
 
+    val colors = SonataUI.colors
+    val haptics = LocalHapticFeedback.current
     val track = playback.currentTrack ?: return
     var activePane by remember { mutableStateOf(NowPlayingPane.ART) }
-    var showSleepDialog by remember { mutableStateOf(false) }
-    var showInfoDialog by remember { mutableStateOf(false) }
-
-    val scope = rememberCoroutineScope()
-    val haptics = LocalHapticFeedback.current
-    val dismissThresholdPx = with(LocalDensity.current) { 120.dp.toPx() }
-    val dragOffsetY = remember { Animatable(0f) }
+    var showSleepSheet by remember { mutableStateOf(false) }
+    var showInfoSheet by remember { mutableStateOf(false) }
+    var dragY by remember { mutableFloatStateOf(0f) }
 
     val progress = if (playback.durationMs > 0L) {
         (playback.positionMs.toFloat() / playback.durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
-    val stageBg = MaterialTheme.colorScheme.surfaceContainerLow
-    val stageTitle = MaterialTheme.colorScheme.onSurface
-    val stageSubtitle = MaterialTheme.colorScheme.onSurfaceVariant
-
-    // Cohesive theme-matched stage + control deck (soft gallery plate on Light, deep navy on Dark)
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .graphicsLayer {
-                translationY = dragOffsetY.value
-            }
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
+            .pointerInput(activePane) {
+                if (activePane != NowPlayingPane.ART) return@pointerInput
+                detectVerticalDragGestures(
+                    onDragStart = { dragY = 0f },
+                    onDragEnd = {
+                        if (dragY > 180f) onClose()
+                        dragY = 0f
+                    },
+                    onDragCancel = { dragY = 0f },
+                ) { _, amount ->
+                    if (amount > 0f) dragY += amount
+                }
+            }
             .testTag("now_playing_sheet"),
     ) {
-        // Artwork Stage — supports direct swipe-down to dismiss with spring snap-back
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .background(stageBg)
-                .pointerInput(activePane) {
-                    if (activePane != NowPlayingPane.ART) return@pointerInput
-                    detectVerticalDragGestures(
-                        onDragEnd = {
-                            if (dragOffsetY.value > dismissThresholdPx) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onClose()
-                                scope.launch { dragOffsetY.snapTo(0f) }
-                            } else {
-                                scope.launch {
-                                    dragOffsetY.animateTo(
-                                        targetValue = 0f,
-                                        animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
-                                    )
-                                }
-                            }
-                        },
-                        onDragCancel = {
-                            scope.launch {
-                                dragOffsetY.animateTo(
-                                    targetValue = 0f,
-                                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
-                                )
-                            }
-                        },
-                        onVerticalDrag = { change, dragAmount ->
-                            if (dragOffsetY.value > 0f || dragAmount > 0f) {
-                                change.consume()
-                                scope.launch {
-                                    val next = (dragOffsetY.value + dragAmount).coerceAtLeast(0f)
-                                    dragOffsetY.snapTo(next)
-                                }
-                            }
-                        },
-                    )
-                }
-                .padding(horizontal = 24.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Subtle drag handle
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp, bottom = 2.dp),
+                contentAlignment = Alignment.Center,
             ) {
-                IconButton(onClick = onClose, modifier = Modifier.testTag("now_playing_close")) {
-                    Icon(
-                        painter = painterResource(Lucide.ChevronDown),
+                Box(
+                    modifier = Modifier
+                        .width(36.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(colors.textMuted.copy(alpha = 0.5f)),
+                )
+            }
+
+            // Minimal header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TeslaIconButton(
+                    onClick = onClose,
+                    modifier = Modifier.testTag("now_playing_close"),
+                ) {
+                    TeslaIcon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
                         contentDescription = stringResource(R.string.cd_close),
-                        tint = stageTitle,
+                        tint = colors.iconActive,
                         modifier = Modifier.size(26.dp),
                     )
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "NOW PLAYING",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = stageSubtitle,
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    TeslaText(
+                        text = "Now playing",
+                        style = SonataUI.type.caption,
+                        color = colors.textMuted,
                     )
-                    Text(
+                    TeslaText(
                         text = track.album,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = stageTitle,
+                        style = SonataUI.type.rowTitle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                IconButton(onClick = { showInfoDialog = true }) {
-                    Icon(painterResource(Lucide.Info), contentDescription = "Track info", tint = stageTitle, modifier = Modifier.size(20.dp))
+                TeslaIconButton(onClick = { showInfoSheet = true }) {
+                    TeslaIcon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = "Track info",
+                        tint = colors.iconInactive,
+                        modifier = Modifier.size(22.dp),
+                    )
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            // Flat Tesla segmented pane switcher: Art | Lyrics | Queue
+            TeslaSegmentedBar(
+                options = NowPlayingPane.entries.map { it.label },
+                selectedIndex = NowPlayingPane.entries.indexOf(activePane),
+                onSelect = { idx -> activePane = NowPlayingPane.entries[idx] },
+                optionTestTag = { idx ->
+                    when (NowPlayingPane.entries[idx]) {
+                        NowPlayingPane.ART -> "np_art_toggle"
+                        NowPlayingPane.LYRICS -> "np_lyrics_toggle"
+                        NowPlayingPane.QUEUE -> "np_queue_toggle"
+                    }
+                },
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+            )
 
+            // Main showcase region
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .padding(horizontal = 24.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                val artScale by animateFloatAsState(
-                    targetValue = if (playback.isPlaying) 1f else 0.90f,
-                    animationSpec = SonataMotion.smoothSpring(),
-                    label = "np_art_scale",
-                )
                 AnimatedContent(
                     targetState = activePane,
-                    transitionSpec = {
-                        (fadeIn(tween(240, easing = SonataMotion.EaseOut)) +
-                            scaleIn(tween(240, easing = SonataMotion.EaseOut), initialScale = 0.95f)) togetherWith
-                            (fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.96f))
-                    },
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
                     label = "np_pane",
                 ) { pane ->
                     when (pane) {
@@ -247,14 +244,10 @@ fun NowPlayingSheet(
                             AlbumArt(
                                 artUri = track.artUri,
                                 contentDescription = track.title,
+                                shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier
-                                    .fillMaxWidth(0.90f)
-                                    .aspectRatio(1f)
-                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                    .graphicsLayer {
-                                        scaleX = artScale
-                                        scaleY = artScale
-                                    },
+                                    .fillMaxWidth(0.92f)
+                                    .aspectRatio(1f),
                             )
                         }
                         NowPlayingPane.LYRICS -> {
@@ -276,307 +269,254 @@ fun NowPlayingSheet(
                     }
                 }
             }
-            Spacer(Modifier.height(14.dp))
-        }
 
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
-
-        // Control Deck
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(horizontal = 24.dp, vertical = 20.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+            // Metadata + Scrubber + Transport
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = track.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        TeslaText(
+                            text = track.title,
+                            style = SonataUI.type.heroTitle,
+                            maxLines = 1,
+                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            TeslaText(
+                                text = track.artist,
+                                style = SonataUI.type.bodyMuted,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            FormatBadge(label = track.format)
+                        }
+                    }
+                    TeslaIconButton(
+                        onClick = onToggleFavorite,
+                        modifier = Modifier.testTag("now_playing_favorite"),
+                    ) {
+                        TeslaIcon(
+                            imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                            contentDescription = stringResource(R.string.cd_favorite),
+                            tint = if (isFavorite) colors.accentBlue else colors.iconInactive,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                }
+
+                // Precision hairline scrubber
+                TeslaSlider(
+                    value = progress,
+                    onValueChange = { frac -> onSeekTo((frac * playback.durationMs).toLong()) },
+                    activeColor = if (playback.isPlaying) colors.accentGreen else colors.textPrimary,
+                    trackColor = colors.divider,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    TeslaText(
+                        text = formatDuration(playback.positionMs),
+                        style = SonataUI.type.monoSmall,
+                        color = colors.textSecondary,
                     )
-                    Spacer(Modifier.height(4.dp))
+                    TeslaText(
+                        text = "${track.sampleRateHz / 1000.0} kHz" +
+                            if (track.bitrateKbps > 0) " · ${track.bitrateKbps} kbps" else "",
+                        style = SonataUI.type.monoSmall,
+                        color = colors.textMuted,
+                    )
+                    TeslaText(
+                        text = formatDuration(playback.durationMs),
+                        style = SonataUI.type.monoSmall,
+                        color = colors.textSecondary,
+                    )
+                }
+
+                Spacer(Modifier.height(6.dp))
+
+                // Crisp monochrome transport controls
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TeslaIconButton(
+                        onClick = onToggleShuffle,
+                        modifier = Modifier.testTag("np_shuffle"),
+                    ) {
+                        TeslaIcon(
+                            imageVector = Icons.Rounded.Shuffle,
+                            contentDescription = stringResource(R.string.cd_shuffle),
+                            tint = if (playback.shuffleEnabled) colors.accentBlue else colors.iconInactive,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    TeslaIconButton(
+                        onClick = onPrevious,
+                        modifier = Modifier.testTag("np_previous"),
+                    ) {
+                        TeslaIcon(
+                            imageVector = Icons.Rounded.SkipPrevious,
+                            contentDescription = stringResource(R.string.cd_previous_track),
+                            tint = colors.iconActive,
+                            modifier = Modifier.size(32.dp),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(68.dp)
+                            .clip(CircleShape)
+                            .background(colors.controlFillActive)
+                            .clickable {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onTogglePlayPause()
+                            }
+                            .testTag("np_play_pause"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TeslaIcon(
+                            imageVector = if (playback.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = stringResource(R.string.cd_play_pause),
+                            tint = colors.onControlActive,
+                            modifier = Modifier.size(32.dp),
+                        )
+                    }
+                    TeslaIconButton(
+                        onClick = onNext,
+                        modifier = Modifier.testTag("np_next"),
+                    ) {
+                        TeslaIcon(
+                            imageVector = Icons.Rounded.SkipNext,
+                            contentDescription = stringResource(R.string.cd_next_track),
+                            tint = colors.iconActive,
+                            modifier = Modifier.size(32.dp),
+                        )
+                    }
+                    TeslaIconButton(
+                        onClick = onCycleRepeat,
+                        modifier = Modifier.testTag("np_repeat"),
+                    ) {
+                        TeslaIcon(
+                            imageVector = if (playback.repeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne
+                            else Icons.Rounded.Repeat,
+                            contentDescription = stringResource(R.string.cd_repeat),
+                            tint = if (playback.repeatMode != RepeatMode.OFF) colors.accentBlue else colors.iconInactive,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(6.dp))
+                TeslaHairline()
+
+                // Quiet utility strip
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Row(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable {
+                                onClose()
+                                onOpenEqualizer()
+                            }
+                            .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = track.artist,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        FormatBadge(label = track.format)
+                        TeslaIcon(Icons.Rounded.Tune, contentDescription = "Open equalizer", tint = colors.iconInactive, modifier = Modifier.size(18.dp))
+                        TeslaText("Studio", style = SonataUI.type.label, color = colors.textSecondary)
                     }
-                }
-                val favScale by animateFloatAsState(
-                    targetValue = if (isFavorite) 1.12f else 1f,
-                    animationSpec = SonataMotion.gentleSpring(),
-                    label = "np_fav_scale",
-                )
-                val favColor by animateColorAsState(
-                    targetValue = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    animationSpec = tween(180),
-                    label = "np_fav_color",
-                )
-                IconButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onToggleFavorite()
-                    },
-                    modifier = Modifier.testTag("now_playing_favorite"),
-                ) {
-                    AnimatedContent(
-                        targetState = isFavorite,
-                        transitionSpec = { SonataMotion.iconTransition() },
-                        label = "np_fav_icon",
-                    ) { _ ->
-                        Icon(
-                            painter = painterResource(Lucide.Heart),
-                            contentDescription = stringResource(R.string.cd_favorite),
-                            tint = favColor,
-                            modifier = Modifier
-                                .size(22.dp)
-                                .graphicsLayer {
-                                    scaleX = favScale
-                                    scaleY = favScale
-                                },
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            WaveformScrubber(
-                trackId = track.id,
-                progress = progress,
-                onSeekFraction = { frac -> onSeekTo((frac * playback.durationMs).toLong()) },
-            )
-
-            Spacer(Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(formatDuration(playback.positionMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    "${track.sampleRateHz / 1000.0} kHz" + if (track.bitrateKbps > 0) "  ·  ${track.bitrateKbps} kbps" else "",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(formatDuration(playback.durationMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-
-            Spacer(Modifier.height(18.dp))
-
-            // Transport Controls (rectangular #1C69D4 primary play button)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onToggleShuffle()
-                    },
-                    modifier = Modifier.testTag("np_shuffle"),
-                ) {
-                    val shuffleColor by animateColorAsState(
-                        targetValue = if (playback.shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        animationSpec = SonataMotion.microSpring(),
-                        label = "np_shuffle_color",
-                    )
-                    Icon(
-                        painter = painterResource(Lucide.Shuffle),
-                        contentDescription = stringResource(R.string.cd_shuffle),
-                        tint = shuffleColor,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onPrevious()
-                    },
-                    modifier = Modifier.testTag("np_previous"),
-                ) {
-                    Icon(
-                        painter = painterResource(Lucide.SkipBack),
-                        contentDescription = stringResource(R.string.cd_previous_track),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                val playInteraction = remember { MutableInteractionSource() }
-                val playBg by animateColorAsState(
-                    targetValue = if (playback.isPlaying) BrandBlueActive else BrandBlue,
-                    animationSpec = SonataMotion.microSpring(),
-                    label = "np_play_bg",
-                )
-                Box(
-                    modifier = Modifier
-                        .size(width = 78.dp, height = 54.dp)
-                        .pressScale(playInteraction, pressedScale = 0.92f)
-                        .background(playBg)
-                        .clickable(interactionSource = playInteraction, indication = null) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onTogglePlayPause()
-                        }
-                        .testTag("np_play_pause"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AnimatedContent(
-                        targetState = playback.isPlaying,
-                        transitionSpec = { SonataMotion.iconTransition() },
-                        label = "np_play_icon",
-                    ) { playing ->
-                        Icon(
-                            painter = painterResource(if (playing) Lucide.Pause else Lucide.Play),
-                            contentDescription = stringResource(R.string.cd_play_pause),
-                            tint = Color.White,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
-                }
-                IconButton(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onNext()
-                    },
-                    modifier = Modifier.testTag("np_next"),
-                ) {
-                    Icon(
-                        painter = painterResource(Lucide.SkipForward),
-                        contentDescription = stringResource(R.string.cd_next_track),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                IconButton(onClick = onCycleRepeat, modifier = Modifier.testTag("np_repeat")) {
-                    Icon(
-                        painter = painterResource(if (playback.repeatMode == RepeatMode.ONE) Lucide.Repeat1 else Lucide.Repeat),
-                        contentDescription = stringResource(R.string.cd_repeat),
-                        tint = if (playback.repeatMode != RepeatMode.OFF) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(18.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(Modifier.height(12.dp))
-
-            // Secondary Toolbar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PrecisionFilterChip(
-                        label = "LYRICS",
-                        selected = activePane == NowPlayingPane.LYRICS,
-                        onClick = {
-                            activePane = if (activePane == NowPlayingPane.LYRICS) NowPlayingPane.ART else NowPlayingPane.LYRICS
-                        },
-                        modifier = Modifier.testTag("np_lyrics_toggle"),
-                    )
-                    PrecisionFilterChip(
-                        label = "QUEUE",
-                        selected = activePane == NowPlayingPane.QUEUE,
-                        onClick = {
-                            activePane = if (activePane == NowPlayingPane.QUEUE) NowPlayingPane.ART else NowPlayingPane.QUEUE
-                        },
-                        modifier = Modifier.testTag("np_queue_toggle"),
-                    )
-                }
-                Row {
-                    IconButton(onClick = {
-                        onClose()
-                        onOpenEqualizer()
-                    }) {
-                        Icon(painterResource(Lucide.AudioLines), contentDescription = "Open equalizer", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
-                    }
-                    IconButton(onClick = { showSleepDialog = true }) {
-                        Icon(
-                            painter = painterResource(Lucide.Moon),
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable { showSleepSheet = true }
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val timerOn = playback.sleepTimerRemainingSec > 0
+                        TeslaIcon(
+                            imageVector = Icons.Rounded.Bedtime,
                             contentDescription = "Sleep timer",
-                            tint = if (playback.sleepTimerRemainingSec > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
+                            tint = if (timerOn) colors.accentAmber else colors.iconInactive,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        TeslaText(
+                            text = if (timerOn) {
+                                "${playback.sleepTimerRemainingSec / 60}:${"%02d".format(playback.sleepTimerRemainingSec % 60)}"
+                            } else "Timer",
+                            style = if (timerOn) SonataUI.type.mono else SonataUI.type.label,
+                            color = if (timerOn) colors.accentAmber else colors.textSecondary,
                         )
                     }
                 }
             }
         }
-    }
 
-    if (showSleepDialog) {
-        AlertDialog(
-            onDismissRequest = { showSleepDialog = false },
-            shape = RectangleShape,
-            containerColor = MaterialTheme.colorScheme.background,
-            tonalElevation = 0.dp,
-            modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            title = { Text("Sleep Timer", style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Column {
-                    listOf(0 to "Turn Off", 15 to "15 minutes", 30 to "30 minutes", 45 to "45 minutes", 60 to "60 minutes")
-                        .forEach { (mins, label) ->
-                            TextButton(
-                                onClick = {
-                                    onSetSleepTimer(mins)
-                                    showSleepDialog = false
-                                },
-                                shape = RectangleShape,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(label, modifier = Modifier.fillMaxWidth())
-                            }
-                        }
+        // Thumb-zone sleep timer sheet
+        TeslaSheetOverlay(
+            visible = showSleepSheet,
+            onDismiss = { showSleepSheet = false },
+        ) {
+            TeslaText(
+                text = "Sleep timer",
+                style = SonataUI.type.screenTitle,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+            )
+            TeslaHairline()
+            listOf(0 to "Off", 15 to "15 minutes", 30 to "30 minutes", 45 to "45 minutes", 60 to "60 minutes")
+                .forEach { (mins, label) ->
+                    TeslaListRow(
+                        title = label,
+                        onClick = {
+                            onSetSleepTimer(mins)
+                            showSleepSheet = false
+                        },
+                    )
+                    TeslaHairline(horizontalPadding = 20.dp)
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showSleepDialog = false }, shape = RectangleShape) {
-                    Text("CLOSE", style = MaterialTheme.typography.labelLarge)
-                }
-            },
-        )
-    }
+        }
 
-    if (showInfoDialog) {
-        AlertDialog(
-            onDismissRequest = { showInfoDialog = false },
-            shape = RectangleShape,
-            containerColor = MaterialTheme.colorScheme.background,
-            tonalElevation = 0.dp,
-            modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            title = { Text("Technical Specifications", style = MaterialTheme.typography.titleLarge) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    InfoRow("Title", track.title)
-                    InfoRow("Artist", track.artist)
-                    InfoRow("Album", track.album)
-                    InfoRow("Format", track.format)
-                    InfoRow("Sample Rate", "${track.sampleRateHz} Hz")
-                    InfoRow("Bitrate", if (track.bitrateKbps > 0) "${track.bitrateKbps} kbps" else "Variable")
-                    InfoRow("Duration", formatDuration(track.durationMs))
-                    InfoRow("Source", track.folder.ifBlank { "Local Storage" })
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showInfoDialog = false }, shape = RectangleShape) {
-                    Text("DONE", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                }
-            },
-        )
+        // Thumb-zone track telemetry sheet
+        TeslaSheetOverlay(
+            visible = showInfoSheet,
+            onDismiss = { showInfoSheet = false },
+        ) {
+            TeslaText(
+                text = "Audio details",
+                style = SonataUI.type.screenTitle,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+            )
+            TeslaHairline()
+            InfoRow("Title", track.title)
+            InfoRow("Artist", track.artist)
+            InfoRow("Album", track.album)
+            InfoRow("Format", track.format)
+            InfoRow("Sample rate", "${track.sampleRateHz} Hz")
+            InfoRow("Bitrate", if (track.bitrateKbps > 0) "${track.bitrateKbps} kbps" else "Variable")
+            InfoRow("Duration", formatDuration(track.durationMs))
+            InfoRow("Source", track.folder.ifBlank { "Local storage" })
+        }
     }
 }
 
@@ -587,24 +527,15 @@ private fun LyricsPane(
     onSeekTo: (Long) -> Unit,
     onFetchOnline: () -> Unit,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
-    val primaryText = MaterialTheme.colorScheme.onSurface
-    val mutedText = MaterialTheme.colorScheme.onSurfaceVariant
-    val hairline = MaterialTheme.colorScheme.outlineVariant
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .border(1.dp, hairline),
-    ) {
+    val colors = SonataUI.colors
+    Box(modifier = Modifier.fillMaxSize()) {
         when {
             lyricsState.isLoading -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        color = accent,
-                        strokeWidth = 2.dp,
-                        strokeCap = StrokeCap.Butt,
+                    TeslaText(
+                        text = "Fetching lyrics…",
+                        style = SonataUI.type.mono,
+                        color = colors.textSecondary,
                     )
                 }
             }
@@ -613,21 +544,27 @@ private fun LyricsPane(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(24.dp),
-                    verticalArrangement = Arrangement.Center,
+                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(painterResource(Lucide.Music2), contentDescription = null, modifier = Modifier.size(34.dp), tint = accent)
-                    Spacer(Modifier.height(10.dp))
-                    Text("No local lyrics found", style = MaterialTheme.typography.titleMedium, color = primaryText)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
+                    TeslaIcon(
+                        imageVector = Icons.Rounded.MusicNote,
+                        contentDescription = null,
+                        tint = colors.textMuted,
+                        modifier = Modifier.size(36.dp),
+                    )
+                    TeslaText("No synced lyrics yet", style = SonataUI.type.rowTitle)
+                    TeslaText(
                         text = lyricsState.errorMessage ?: "Add a matching .lrc file or fetch synced lyrics from LRCLib.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = mutedText,
+                        style = SonataUI.type.bodyMuted,
+                        color = colors.textSecondary,
                         textAlign = TextAlign.Center,
                     )
-                    Spacer(Modifier.height(16.dp))
-                    PrecisionPrimaryButton(label = "Fetch via LRCLib", onClick = onFetchOnline)
+                    TeslaActionButton(
+                        label = "Fetch via LRCLib",
+                        variant = TeslaButtonVariant.PRIMARY,
+                        onClick = onFetchOnline,
+                    )
                 }
             }
             else -> {
@@ -638,30 +575,32 @@ private fun LyricsPane(
                 }
                 Column(modifier = Modifier.fillMaxSize()) {
                     if (lyricsState.sourceLabel.isNotBlank()) {
-                        Text(
-                            text = lyricsState.sourceLabel.uppercase(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = accent,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                        TeslaText(
+                            text = lyricsState.sourceLabel,
+                            style = SonataUI.type.monoSmall,
+                            color = colors.accentBlue,
+                            modifier = Modifier.padding(bottom = 10.dp),
                         )
-                        HorizontalDivider(color = hairline)
                     }
                     LazyColumn(
                         state = listState,
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        contentPadding = PaddingValues(vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
                         itemsIndexed(lyricsState.lines) { idx, line ->
                             val isActive = idx == activeIndex
-                            Text(
+                            TeslaText(
                                 text = line.text,
-                                style = if (isActive) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
-                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Light,
-                                color = if (isActive) primaryText else mutedText.copy(alpha = 0.6f),
+                                style = SonataUI.type.heroTitle.copy(
+                                    fontSize = if (isActive) 22.sp else 17.sp,
+                                    lineHeight = if (isActive) 28.sp else 23.sp,
+                                ),
+                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isActive) colors.textPrimary else colors.textMuted,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { onSeekTo(line.timestampMs) }
-                                    .padding(vertical = 4.dp),
+                                    .padding(vertical = 2.dp),
                             )
                         }
                     }
@@ -678,60 +617,61 @@ private fun QueuePane(
     onJumpTo: (Int) -> Unit,
     onRemove: (Int) -> Unit,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
-    val primaryText = MaterialTheme.colorScheme.onSurface
-    val mutedText = MaterialTheme.colorScheme.onSurfaceVariant
-    val hairline = MaterialTheme.colorScheme.outlineVariant
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .border(1.dp, hairline),
-    ) {
-        Text(
-            text = "UP NEXT (${queue.size})",
-            style = MaterialTheme.typography.labelLarge,
-            color = primaryText,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-        )
-        HorizontalDivider(color = hairline)
-        LazyColumn(contentPadding = PaddingValues(vertical = 4.dp)) {
+    val colors = SonataUI.colors
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TeslaText("Up next", style = SonataUI.type.sectionTitle)
+            TeslaText("${queue.size}", style = SonataUI.type.mono, color = colors.textMuted)
+        }
+        TeslaHairline()
+        LazyColumn(modifier = Modifier.fillMaxSize()) {
             itemsIndexed(queue, key = { idx, t -> "${idx}_${t.id}" }) { idx, item ->
                 val isCurrent = idx == currentIndex
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(if (isCurrent) accent.copy(alpha = 0.10f) else Color.Transparent)
+                        .heightIn(min = 58.dp)
+                        .background(if (isCurrent) colors.surface else Color.Transparent)
                         .clickable { onJumpTo(idx) }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 4.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    AlbumArt(item.artUri, contentDescription = null, size = 40.dp)
-                    Spacer(Modifier.width(12.dp))
+                    AlbumArt(
+                        artUri = item.artUri,
+                        contentDescription = null,
+                        size = 40.dp,
+                        shape = RoundedCornerShape(4.dp),
+                    )
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            item.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (isCurrent) accent else primaryText,
+                        TeslaText(
+                            text = item.title,
+                            style = SonataUI.type.rowTitle,
+                            color = if (isCurrent) colors.accentGreen else colors.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            item.artist,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = mutedText,
+                        TeslaText(
+                            text = item.artist,
+                            style = SonataUI.type.caption,
+                            color = colors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                     if (!isCurrent) {
-                        IconButton(onClick = { onRemove(idx) }) {
-                            Icon(painterResource(Lucide.X), contentDescription = "Remove from queue", tint = mutedText, modifier = Modifier.size(18.dp))
+                        TeslaIconButton(onClick = { onRemove(idx) }) {
+                            TeslaIcon(Icons.Rounded.Close, contentDescription = "Remove from queue", tint = colors.textMuted, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
-                HorizontalDivider(color = hairline)
+                TeslaHairline()
             }
         }
     }
@@ -739,16 +679,25 @@ private fun QueuePane(
 
 @Composable
 private fun InfoRow(label: String, value: String) {
+    val colors = SonataUI.colors
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 4.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+            TeslaText(label, style = SonataUI.type.rowSubtitle, color = colors.textSecondary)
+            Spacer(Modifier.width(16.dp))
+            TeslaText(
+                text = value,
+                style = SonataUI.type.mono,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        TeslaHairline(horizontalPadding = 20.dp)
     }
 }

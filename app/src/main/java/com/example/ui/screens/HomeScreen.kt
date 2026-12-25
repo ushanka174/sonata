@@ -1,8 +1,12 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode as AnimRepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,351 +26,449 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import com.example.R
 import com.example.data.model.ListeningStats
 import com.example.data.model.Track
 import com.example.data.model.formatDuration
 import com.example.data.model.formatHoursMinutes
 import com.example.ui.components.AlbumArt
-import com.example.ui.components.Lucide
-import com.example.ui.components.PrecisionPrimaryButton
-import com.example.ui.components.PrecisionTextLink
+import com.example.ui.components.FormatBadge
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.TeslaActionButton
+import com.example.ui.components.TeslaButtonVariant
+import com.example.ui.components.TeslaHairline
+import com.example.ui.components.TeslaIcon
+import com.example.ui.components.TeslaIconButton
+import com.example.ui.components.TeslaListRow
+import com.example.ui.components.TeslaQuickControl
+import com.example.ui.components.TeslaStatusDot
+import com.example.ui.components.TeslaText
 import com.example.ui.components.TrackRow
-import com.example.ui.components.TricolorStripeDivider
-import com.example.ui.theme.OnDark
-import com.example.ui.theme.OnDarkSoft
-import com.example.ui.theme.SonataMotion
-import com.example.ui.theme.SurfaceDark
+import com.example.ui.theme.SonataUI
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun HomeScreen(
     tracks: List<Track>,
     favoriteIds: Set<String>,
     stats: ListeningStats,
+    currentTrack: Track?,
     currentTrackId: String?,
     isPlaying: Boolean,
+    shuffleEnabled: Boolean,
+    playbackProgress: Float,
     hasAudioPermission: Boolean,
     isScanning: Boolean,
     onPlayTrack: (Track, List<Track>) -> Unit,
+    onPlayPauseCurrent: () -> Unit,
+    onOpenNowPlaying: () -> Unit,
     onPlayAll: () -> Unit,
     onShuffleAll: () -> Unit,
     onImportAudio: () -> Unit,
     onRequestPermissionAndScan: () -> Unit,
     onOpenEqualizer: () -> Unit,
+    onOpenStats: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenLibrary: () -> Unit,
     onToggleFavorite: (String) -> Unit,
     onTrackMore: (Track) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = SonataUI.colors
     val favoriteTracks = remember(tracks, favoriteIds) { tracks.filter { it.id in favoriteIds } }
+    val heroTrack = currentTrack ?: tracks.firstOrNull()
     val topFormat = remember(tracks) {
         tracks.groupingBy { it.format }.eachCount().maxByOrNull { it.value }?.key ?: "PCM"
     }
+    val totalDurationMs = remember(tracks) { tracks.sumOf { it.durationMs } }
+    val statusText = when {
+        isScanning -> "Scanning storage…"
+        isPlaying && currentTrack != null -> "Playing · ${currentTrack.format}"
+        tracks.isEmpty() -> "No media loaded"
+        currentTrack != null -> "Paused · ${currentTrack.format}"
+        else -> "${tracks.size} tracks · Ready"
+    }
+    val statusColor = when {
+        isPlaying -> colors.accentGreen
+        isScanning -> colors.accentBlue
+        tracks.isEmpty() -> colors.textMuted
+        else -> colors.textSecondary
+    }
 
-    val heroPreview = if (LocalInspectionMode.current) {
-        painterResource(R.drawable.img_hero_architecture_1798169512017)
-    } else null
-    val emptyPreview = if (LocalInspectionMode.current) {
-        painterResource(R.drawable.img_empty_library_1798161500787)
-    } else null
-
-    LazyColumn(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.background)
             .testTag("home_screen"),
-        contentPadding = PaddingValues(bottom = 40.dp),
     ) {
-        // Minimal 60.dp top bar: v0-style brand mark + wordmark + clean Settings icon
-        item {
-            Row(
+        // Minimal Tesla top header: product identity + live status on left, discreet icons on right
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(60.dp)
-                    .padding(start = 24.dp, end = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .weight(1f)
+                    .clickable(enabled = tracks.isNotEmpty(), onClick = onOpenLibrary),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_sonata_v0_mark_1798165506859),
-                        contentDescription = stringResource(R.string.cd_app_icon),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(28.dp),
+                TeslaText(
+                    text = "Sonata",
+                    style = SonataUI.type.heroTitle,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    TeslaStatusDot(color = statusColor, size = 6.dp)
+                    TeslaText(
+                        text = statusText,
+                        style = SonataUI.type.rowSubtitle,
+                        color = if (isPlaying) colors.textPrimary else colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        text = "Sonata",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onOpenEqualizer,
-                        modifier = Modifier.testTag("home_eq_button"),
-                    ) {
-                        Icon(
-                            painter = painterResource(Lucide.SlidersVertical),
-                            contentDescription = "Equalizer",
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    IconButton(
-                        onClick = onOpenSettings,
-                        modifier = Modifier.testTag("home_settings_button"),
-                    ) {
-                        Icon(
-                            painter = painterResource(Lucide.Settings),
-                            contentDescription = "Settings and credits",
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
+            TeslaIconButton(
+                onClick = onOpenEqualizer,
+                modifier = Modifier.testTag("home_eq_button"),
+            ) {
+                TeslaIcon(
+                    imageVector = Icons.Rounded.Tune,
+                    contentDescription = "Sound studio",
+                    tint = colors.iconInactive,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            TeslaIconButton(
+                onClick = onOpenSettings,
+                modifier = Modifier.testTag("home_settings_button"),
+            ) {
+                TeslaIcon(
+                    imageVector = Icons.Rounded.Settings,
+                    contentDescription = "Settings and credits",
+                    tint = colors.iconInactive,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
 
-        // Single calm dark navy hero band (#1A2129) — 1 primary button + 1 quiet link
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(SurfaceDark),
-            ) {
-                AsyncImage(
-                    model = R.drawable.img_hero_architecture_1798169512017,
-                    contentDescription = "Sonata acoustic banner",
-                    placeholder = heroPreview,
-                    error = heroPreview,
-                    contentScale = ContentScale.Crop,
-                    alpha = 0.85f,
-                    modifier = Modifier.matchParentSize(),
-                )
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    SurfaceDark.copy(alpha = 0.90f),
-                                    SurfaceDark.copy(alpha = 0.55f),
-                                    SurfaceDark.copy(alpha = 0.25f),
-                                )
-                            )
-                        ),
-                )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 34.dp),
-                ) {
-                    Text(
-                        text = if (tracks.isEmpty()) "Your music, local." else "${tracks.size} tracks ready",
-                        style = MaterialTheme.typography.displayMedium,
-                        color = OnDark,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = if (stats.totalPlays > 0) {
-                            "${formatHoursMinutes(stats.totalListeningMs)} listened · ${stats.totalPlays} plays"
-                        } else {
-                            "Offline playback, 10-band EQ, and synced lyrics."
-                        },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = OnDarkSoft,
-                    )
-                    Spacer(Modifier.height(22.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 120.dp),
+        ) {
+            if (tracks.isEmpty()) {
+                // Architectural acoustic-ring hero canvas for empty state (zero AI clipart)
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        PrecisionPrimaryButton(
-                            label = if (tracks.isNotEmpty()) "Play All" else "Import Audio",
-                            onClick = { if (tracks.isNotEmpty()) onPlayAll() else onImportAudio() },
-                            leadingIcon = {
-                                Icon(
-                                    painter = painterResource(if (tracks.isNotEmpty()) Lucide.Play else Lucide.FolderPlus),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
+                        AcousticEngineGraphic(
+                            isActive = isScanning,
+                            modifier = Modifier.size(220.dp),
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        TeslaText(
+                            text = "Offline audio engine ready",
+                            style = SonataUI.type.screenTitle,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        TeslaText(
+                            text = "Scan device storage or import local FLAC, MP3, WAV, or M4A files.",
+                            style = SonataUI.type.bodyMuted,
+                            color = colors.textSecondary,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(28.dp))
+                        TeslaActionButton(
+                            label = if (isScanning) "Scanning…" else "Scan device storage",
+                            leadingIcon = Icons.Rounded.Refresh,
+                            variant = TeslaButtonVariant.PRIMARY,
+                            enabled = !isScanning,
+                            onClick = onRequestPermissionAndScan,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("quick_scan_button"),
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        TeslaActionButton(
+                            label = "Import audio files",
+                            leadingIcon = Icons.Rounded.CreateNewFolder,
+                            variant = TeslaButtonVariant.SECONDARY,
+                            onClick = onImportAudio,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("empty_import_button"),
+                        )
+                    }
+                }
+            } else {
+                // Hero canvas: ambient digital-twin stage framing current/featured track
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (currentTrack != null) onOpenNowPlaying()
+                                else onPlayAll()
+                            }
+                            .padding(top = 12.dp, bottom = 20.dp, start = 20.dp, end = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier.size(224.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            HeroStatusRing(
+                                progress = if (currentTrack != null) playbackProgress else 0f,
+                                isPlaying = isPlaying,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            AlbumArt(
+                                artUri = heroTrack?.artUri,
+                                contentDescription = heroTrack?.title ?: "Featured artwork",
+                                size = 164.dp,
+                                shape = RoundedCornerShape(6.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        TeslaText(
+                            text = heroTrack?.title.orEmpty(),
+                            style = SonataUI.type.screenTitle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            TeslaText(
+                                text = heroTrack?.artist.orEmpty(),
+                                style = SonataUI.type.rowSubtitle,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (heroTrack != null) {
+                                FormatBadge(label = heroTrack.format)
+                            }
+                        }
+                    }
+                }
+
+                // Signature Tesla horizontal quick-control strip
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TeslaQuickControl(
+                            icon = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            label = if (isPlaying) "Pause" else "Play",
+                            active = isPlaying,
+                            onClick = {
+                                if (currentTrack != null) onPlayPauseCurrent()
+                                else onPlayAll()
                             },
                             modifier = Modifier.testTag("hero_play_button"),
                         )
-                        if (tracks.isNotEmpty()) {
-                            PrecisionTextLink(
-                                label = "Shuffle",
-                                onClick = onShuffleAll,
-                                color = OnDark,
-                                modifier = Modifier.testTag("hero_shuffle_button"),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        if (tracks.isEmpty()) {
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 32.dp),
-                ) {
-                    AsyncImage(
-                        model = R.drawable.img_empty_library_1798161500787,
-                        contentDescription = "Studio headphones",
-                        placeholder = emptyPreview,
-                        error = emptyPreview,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 10f)
-                            .background(MaterialTheme.colorScheme.surfaceContainer),
-                    )
-                    Spacer(Modifier.height(20.dp))
-                    Text(
-                        text = "No music yet",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "Scan your device storage or import audio files directly from a folder.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(20.dp))
-                    PrecisionPrimaryButton(
-                        label = if (isScanning) "Scanning" else "Scan Device Storage",
-                        onClick = onRequestPermissionAndScan,
-                        leadingIcon = {
-                            Icon(painter = painterResource(Lucide.RefreshCw), contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
-                        modifier = Modifier.fillMaxWidth().testTag("quick_scan_button"),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    PrecisionTextLink(
-                        label = "Import Audio Files",
-                        onClick = onImportAudio,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.testTag("empty_import_button"),
-                    )
-                }
-            }
-        } else {
-            // Subtle permission strip only when needed
-            if (!hasAudioPermission) {
-                item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            .clickable(onClick = onRequestPermissionAndScan)
-                            .padding(horizontal = 24.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = "Add music from this device",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                        TeslaQuickControl(
+                            icon = Icons.Rounded.Shuffle,
+                            label = "Shuffle",
+                            active = shuffleEnabled,
+                            accentFill = true,
+                            onClick = onShuffleAll,
+                            modifier = Modifier.testTag("hero_shuffle_button"),
                         )
-                        PrecisionTextLink(label = "Scan", onClick = onRequestPermissionAndScan, color = MaterialTheme.colorScheme.primary)
+                        TeslaQuickControl(
+                            icon = Icons.Rounded.Tune,
+                            label = "Studio",
+                            active = false,
+                            onClick = onOpenEqualizer,
+                        )
+                        TeslaQuickControl(
+                            icon = Icons.Rounded.CreateNewFolder,
+                            label = "Import",
+                            active = false,
+                            onClick = onImportAudio,
+                            modifier = Modifier.testTag("home_import_button"),
+                        )
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
-            }
-
-            if (favoriteTracks.isNotEmpty()) {
-                item {
-                    Spacer(Modifier.height(32.dp))
-                    SectionHeader(title = "FAVORITES")
                     Spacer(Modifier.height(14.dp))
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        items(favoriteTracks, key = { it.id }) { track ->
-                            MinimalFavoriteCard(
-                                track = track,
-                                isCurrent = track.id == currentTrackId,
-                                onClick = { onPlayTrack(track, favoriteTracks) },
-                            )
+                    TeslaHairline()
+                }
+
+                if (!hasAudioPermission) {
+                    item {
+                        TeslaListRow(
+                            title = "Device audio access",
+                            subtitle = "Tap to allow local MediaStore indexing",
+                            leadingIcon = Icons.Rounded.Refresh,
+                            leadingTint = colors.accentBlue,
+                            trailingText = "Scan",
+                            showChevron = true,
+                            onClick = onRequestPermissionAndScan,
+                        )
+                        TeslaHairline()
+                    }
+                }
+
+                // Calm stacked Tesla feature modules (borderless, hairline-separated)
+                item {
+                    TeslaListRow(
+                        title = "Library",
+                        subtitle = "${tracks.size} songs · ${formatDuration(totalDurationMs)} · $topFormat",
+                        leadingIcon = Icons.Rounded.LibraryMusic,
+                        showChevron = true,
+                        onClick = onOpenLibrary,
+                    )
+                    TeslaHairline(horizontalPadding = 20.dp)
+                }
+
+                item {
+                    TeslaListRow(
+                        title = "Sound Studio",
+                        subtitle = "10-band equalizer, presets & dynamics",
+                        leadingIcon = Icons.Rounded.Tune,
+                        showChevron = true,
+                        onClick = onOpenEqualizer,
+                    )
+                    TeslaHairline(horizontalPadding = 20.dp)
+                }
+
+                item {
+                    TeslaListRow(
+                        title = "Listening Glance",
+                        subtitle = if (stats.totalPlays > 0) {
+                            "${formatHoursMinutes(stats.totalListeningMs)} · ${stats.totalPlays} plays"
+                        } else {
+                            "Local playback telemetry"
+                        },
+                        leadingIcon = Icons.Rounded.BarChart,
+                        trailingText = if (stats.streakDays > 0) "${stats.streakDays}d" else null,
+                        showChevron = true,
+                        onClick = onOpenStats,
+                        modifier = Modifier.testTag("home_stats_card"),
+                    )
+                    TeslaHairline()
+                }
+
+                if (favoriteTracks.isNotEmpty()) {
+                    item {
+                        Spacer(Modifier.height(12.dp))
+                        SectionHeader(title = "Favorites")
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            items(favoriteTracks, key = { it.id }) { track ->
+                                Column(
+                                    modifier = Modifier
+                                        .width(128.dp)
+                                        .clickable { onPlayTrack(track, favoriteTracks) },
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    AlbumArt(
+                                        artUri = track.artUri,
+                                        contentDescription = track.title,
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(1f),
+                                    )
+                                    Column {
+                                        TeslaText(
+                                            text = track.title,
+                                            style = SonataUI.type.body,
+                                            color = if (track.id == currentTrackId) colors.accentGreen else colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        TeslaText(
+                                            text = track.artist,
+                                            style = SonataUI.type.caption,
+                                            color = colors.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
                         }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                } else {
+                    item {
+                        TeslaListRow(
+                            title = "Favorites",
+                            subtitle = "Heart any track to pin it here",
+                            leadingIcon = Icons.Rounded.FavoriteBorder,
+                            showChevron = false,
+                        )
+                        TeslaHairline()
                     }
                 }
-            }
 
-            item {
-                Spacer(Modifier.height(32.dp))
-                SectionHeader(
-                    title = "TRACKS",
-                    actionLabel = "See All",
-                    onAction = onOpenLibrary,
-                )
-                Spacer(Modifier.height(8.dp))
-            }
+                item {
+                    Spacer(Modifier.height(8.dp))
+                    SectionHeader(
+                        title = "Tracks",
+                        actionLabel = "See all",
+                        onAction = onOpenLibrary,
+                    )
+                }
 
-            items(tracks.take(6), key = { it.id }) { track ->
-                TrackRow(
-                    track = track,
-                    isCurrent = track.id == currentTrackId,
-                    isPlaying = isPlaying && track.id == currentTrackId,
-                    isFavorite = track.id in favoriteIds,
-                    onClick = { onPlayTrack(track, tracks) },
-                    onToggleFavorite = { onToggleFavorite(track.id) },
-                    onMoreClick = { onTrackMore(track) },
-                )
-            }
-
-            // Quiet soft-grey summary footer with razor tricolor top line
-            item {
-                Spacer(Modifier.height(32.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow),
-                ) {
-                    TricolorStripeDivider(height = 2.dp)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 22.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        QuietStat("${tracks.size}", "TRACKS")
-                        QuietStat(formatDuration(tracks.sumOf { it.durationMs }), "RUNTIME")
-                        QuietStat(topFormat, "FORMAT")
-                    }
+                items(tracks.take(6), key = { it.id }) { track ->
+                    TrackRow(
+                        track = track,
+                        isCurrent = track.id == currentTrackId,
+                        isPlaying = isPlaying && track.id == currentTrackId,
+                        isFavorite = track.id in favoriteIds,
+                        onClick = { onPlayTrack(track, tracks) },
+                        onToggleFavorite = { onToggleFavorite(track.id) },
+                        onMoreClick = { onTrackMore(track) },
+                    )
                 }
             }
         }
@@ -374,65 +476,175 @@ fun HomeScreen(
 }
 
 @Composable
-private fun MinimalFavoriteCard(
-    track: Track,
-    isCurrent: Boolean,
-    onClick: () -> Unit,
+private fun HeroStatusRing(
+    progress: Float,
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = Modifier
-            .width(148.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            .clickable(onClick = onClick),
-    ) {
-        AlbumArt(
-            artUri = track.artUri,
-            contentDescription = track.title,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f),
+    val colors = SonataUI.colors
+    val infinite = rememberInfiniteTransition(label = "hero_pulse")
+    val pulse by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3600, easing = LinearEasing),
+            repeatMode = AnimRepeatMode.Restart,
+        ),
+        label = "pulse",
+    )
+
+    val glowColor = if (isPlaying) colors.accentGreen else colors.textMuted
+
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val outerR = (size.minDimension / 2f) - 4.dp.toPx()
+
+        // Subtle atmospheric radial glow behind hero artwork
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    glowColor.copy(alpha = if (isPlaying) 0.16f else 0.06f),
+                    Color.Transparent,
+                ),
+                center = Offset(cx, cy),
+                radius = outerR * 1.05f,
+            ),
+            radius = outerR * 1.05f,
+            center = Offset(cx, cy),
         )
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(
-                text = track.title,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = track.artist,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+
+        // Hairline precision track circle
+        drawCircle(
+            color = colors.divider,
+            radius = outerR,
+            center = Offset(cx, cy),
+            style = Stroke(width = 1.2.dp.toPx()),
+        )
+
+        // Progress arc (Tesla charging-ring aesthetic)
+        if (progress > 0f) {
+            drawArc(
+                color = if (isPlaying) colors.accentGreen else colors.textSecondary,
+                startAngle = -90f,
+                sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                useCenter = false,
+                topLeft = Offset(cx - outerR, cy - outerR),
+                size = Size(outerR * 2f, outerR * 2f),
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
             )
         }
-        if (isCurrent) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp)
-                    .background(MaterialTheme.colorScheme.primary),
+
+        // Minimal tick marks at cardinal positions
+        val tickInner = outerR - 5.dp.toPx()
+        val tickOuter = outerR + 3.dp.toPx()
+        for (i in 0 until 4) {
+            val angle = (i * 90.0 - 90.0) * PI / 180.0
+            drawLine(
+                color = colors.textMuted.copy(alpha = 0.5f),
+                start = Offset(cx + (tickInner * cos(angle)).toFloat(), cy + (tickInner * sin(angle)).toFloat()),
+                end = Offset(cx + (tickOuter * cos(angle)).toFloat(), cy + (tickOuter * sin(angle)).toFloat()),
+                strokeWidth = 1.dp.toPx(),
+            )
+        }
+
+        // Subtle orbiting active pulse dot when playing
+        if (isPlaying) {
+            val orbitAngle = ((progress * 360f) - 90f) * PI / 180.0
+            val dotPos = Offset(
+                cx + (outerR * cos(orbitAngle)).toFloat(),
+                cy + (outerR * sin(orbitAngle)).toFloat(),
+            )
+            drawCircle(
+                color = colors.accentGreen.copy(alpha = 0.25f + 0.15f * sin(pulse * 2f * PI.toFloat())),
+                radius = 7.dp.toPx(),
+                center = dotPos,
+            )
+            drawCircle(
+                color = colors.accentGreen,
+                radius = 3.dp.toPx(),
+                center = dotPos,
             )
         }
     }
 }
 
 @Composable
-private fun QuietStat(value: String, label: String) {
-    Column {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+private fun AcousticEngineGraphic(
+    isActive: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = SonataUI.colors
+    val infinite = rememberInfiniteTransition(label = "engine_idle")
+    val sweep by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isActive) 2200 else 12000, easing = LinearEasing),
+            repeatMode = AnimRepeatMode.Restart,
+        ),
+        label = "sweep",
+    )
+
+    Canvas(modifier = modifier) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val maxR = size.minDimension / 2f - 8.dp.toPx()
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    (if (isActive) colors.accentBlue else colors.textMuted).copy(alpha = 0.14f),
+                    Color.Transparent,
+                ),
+                center = Offset(cx, cy),
+                radius = maxR,
+            ),
+            radius = maxR,
+            center = Offset(cx, cy),
         )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+        val ringRatios = listOf(1f, 0.78f, 0.56f, 0.34f, 0.12f)
+        ringRatios.forEachIndexed { idx, ratio ->
+            drawCircle(
+                color = if (idx == 0) colors.textMuted.copy(alpha = 0.55f)
+                else colors.divider,
+                radius = maxR * ratio,
+                center = Offset(cx, cy),
+                style = Stroke(width = if (idx == 0) 1.2.dp.toPx() else 0.9.dp.toPx()),
+            )
+        }
+
+        // Precision crosshairs
+        drawLine(
+            color = colors.divider,
+            start = Offset(cx - maxR, cy),
+            end = Offset(cx + maxR, cy),
+            strokeWidth = 0.7.dp.toPx(),
+        )
+        drawLine(
+            color = colors.divider,
+            start = Offset(cx, cy - maxR),
+            end = Offset(cx, cy + maxR),
+            strokeWidth = 0.7.dp.toPx(),
+        )
+
+        // Sweeping signal arc
+        drawArc(
+            color = if (isActive) colors.accentBlue else colors.textPrimary.copy(alpha = 0.75f),
+            startAngle = sweep,
+            sweepAngle = if (isActive) 84f else 48f,
+            useCenter = false,
+            topLeft = Offset(cx - maxR, cy - maxR),
+            size = Size(maxR * 2f, maxR * 2f),
+            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+        )
+
+        // Center hub dot
+        drawCircle(
+            color = if (isActive) colors.accentBlue else colors.textPrimary,
+            radius = 3.5.dp.toPx(),
+            center = Offset(cx, cy),
         )
     }
 }

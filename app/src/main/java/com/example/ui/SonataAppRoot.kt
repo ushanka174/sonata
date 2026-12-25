@@ -3,19 +3,14 @@ package com.example.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,22 +22,26 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,51 +50,50 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.annotation.DrawableRes
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.Track
-import androidx.compose.ui.graphics.Color
 import com.example.ui.components.AlbumArt
 import com.example.ui.components.BatchPlaylistPickerDialog
 import com.example.ui.components.DeleteTracksDialog
 import com.example.ui.components.EditTrackMetadataDialog
-import com.example.ui.components.Lucide
 import com.example.ui.components.MiniPlayerBar
-import com.example.ui.components.PrecisionSheetHandle
-import com.example.ui.components.PrecisionSnackbarBar
 import com.example.ui.components.SelectionActionBar
+import com.example.ui.components.TeslaHairline
+import com.example.ui.components.TeslaIcon
+import com.example.ui.components.TeslaListRow
+import com.example.ui.components.TeslaSheetOverlay
+import com.example.ui.components.TeslaText
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.NowPlayingSheet
 import com.example.ui.screens.PlaylistEditorDialog
 import com.example.ui.screens.SettingsCreditsScreen
 import com.example.ui.screens.StudioScreen
-import com.example.ui.theme.SonataMotion
-import com.example.ui.theme.pressScale
-import androidx.compose.ui.graphics.graphicsLayer
+import com.example.ui.screens.StudioSubTab
+import com.example.ui.theme.SonataUI
+import com.example.ui.theme.TeslaMotion
+import kotlinx.coroutines.delay
 
 private data class NavDestination(
     val tab: SonataTab,
     val label: String,
-    @DrawableRes val iconRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
 )
 
-// Ultra-clean 2-destination primary bar (Studio lives cleanly off the top bar & Settings)
 private val PrimaryDestinations = listOf(
-    NavDestination(SonataTab.HOME, "Home", Lucide.House),
-    NavDestination(SonataTab.LIBRARY, "Library", Lucide.Music),
+    NavDestination(SonataTab.HOME, "Home", Icons.Rounded.Home, Icons.Outlined.Home),
+    NavDestination(SonataTab.LIBRARY, "Library", Icons.Rounded.LibraryMusic, Icons.Outlined.LibraryMusic),
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SonataAppRoot(
     viewModel: SonataViewModel,
@@ -103,6 +101,7 @@ fun SonataAppRoot(
     onImportAudio: () -> Unit,
     onDeleteDeviceTracks: (List<Track>) -> Unit,
 ) {
+    val colors = SonataUI.colors
     val selectedTab by viewModel.selectedTab.collectAsStateWithLifecycle()
     val libraryFilter by viewModel.libraryFilter.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -123,7 +122,7 @@ fun SonataAppRoot(
     val isNowPlayingExpanded by viewModel.isNowPlayingExpanded.collectAsStateWithLifecycle()
     val lyricsState by viewModel.lyricsState.collectAsStateWithLifecycle()
 
-    val snackbarHostState = remember { SnackbarHostState() }
+    var toastText by remember { mutableStateOf<String?>(null) }
     var optionsTrack by remember { mutableStateOf<Track?>(null) }
     var playlistPickerTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
     var editMetadataTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
@@ -156,7 +155,16 @@ fun SonataAppRoot(
     }
 
     LaunchedEffect(Unit) {
-        viewModel.toastMessage.collect { msg -> snackbarHostState.showSnackbar(msg) }
+        viewModel.toastMessage.collect { msg ->
+            toastText = msg
+        }
+    }
+
+    LaunchedEffect(toastText) {
+        if (toastText != null) {
+            delay(2600L)
+            toastText = null
+        }
     }
 
     BackHandler(enabled = isSelectionMode) {
@@ -180,124 +188,34 @@ fun SonataAppRoot(
         }
     }
 
-    val backdropScale by animateFloatAsState(
-        targetValue = if (isNowPlayingExpanded && playback.currentTrack != null) 0.93f else 1f,
-        animationSpec = SonataMotion.macroSpring(),
-        label = "np_backdrop_scale",
-    )
-    val backdropAlpha by animateFloatAsState(
-        targetValue = if (isNowPlayingExpanded && playback.currentTrack != null) 0.56f else 1f,
-        animationSpec = SonataMotion.macroSpring(),
-        label = "np_backdrop_alpha",
-    )
-
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(colors.background),
     ) {
         val useRail = maxWidth >= 600.dp
 
-        Scaffold(
+        Row(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = backdropScale
-                    scaleY = backdropScale
-                    alpha = backdropAlpha
-                },
-            containerColor = MaterialTheme.colorScheme.background,
-            snackbarHost = {
-                SnackbarHost(snackbarHostState) { data ->
-                    PrecisionSnackbarBar(message = data.visuals.message)
-                }
-            },
-            contentWindowInsets = WindowInsets.safeDrawing,
-            bottomBar = {
-                AnimatedVisibility(
-                    visible = !useRail && !isSecondaryOpen,
-                    enter = slideInVertically(SonataMotion.sheetSpring()) { it } + fadeIn(tween(160)),
-                    exit = slideOutVertically(tween(160, easing = SonataMotion.EaseInOut)) { it } + fadeOut(tween(120)),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.background)
-                            .windowInsetsPadding(WindowInsets.navigationBars),
-                    ) {
-                        AnimatedContent(
-                            targetState = isSelectionMode,
-                            transitionSpec = {
-                                (fadeIn(tween(200, easing = SonataMotion.EaseOut)) +
-                                    slideInVertically(tween(220, easing = SonataMotion.EaseOut)) { it / 2 }) togetherWith
-                                    (fadeOut(tween(140)) +
-                                        slideOutVertically(tween(140)) { it / 2 })
-                            },
-                            label = "bottom_bar_mode",
-                        ) { selecting ->
-                            if (selecting) {
-                                SelectionActionBar(
-                                    selectedCount = selectedTracks.size,
-                                    onEdit = { editMetadataTracks = selectedTracks },
-                                    onAddToPlaylist = { playlistPickerTracks = selectedTracks },
-                                    onDelete = { deleteConfirmTracks = selectedTracks },
-                                )
-                            } else {
-                                Column {
-                                    AnimatedVisibility(
-                                        visible = playback.currentTrack != null,
-                                        enter = slideInVertically(SonataMotion.sheetSpring()) { it } + fadeIn(tween(160)),
-                                        exit = slideOutVertically(tween(160, easing = SonataMotion.EaseInOut)) { it } + fadeOut(tween(120)),
-                                    ) {
-                                        playback.currentTrack?.let { current ->
-                                            MiniPlayerBar(
-                                                track = current,
-                                                isPlaying = playback.isPlaying,
-                                                progress = miniProgress,
-                                                onOpenNowPlaying = { viewModel.setNowPlayingExpanded(true) },
-                                                onTogglePlayPause = { viewModel.playback.togglePlayPause() },
-                                                onNext = { viewModel.playback.skipNext() },
-                                            )
-                                        }
-                                    }
-                                    CleanBottomNavBar(
-                                        selectedTab = selectedTab,
-                                        onSelect = viewModel::selectTab,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-        ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-            ) {
-                if (useRail && !isSecondaryOpen) {
-                    PrecisionNavigationRail(
-                        selectedTab = selectedTab,
-                        onSelect = viewModel::selectTab,
-                    )
-                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
-                }
+                .windowInsetsPadding(WindowInsets.statusBars),
+        ) {
+            if (useRail && !isSecondaryOpen) {
+                TeslaNavRail(
+                    selectedTab = selectedTab,
+                    onSelect = viewModel::selectTab,
+                )
+            }
 
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            ) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     AnimatedContent(
-                        targetState = if (selectedTab == SonataTab.STATS) SonataTab.EQUALIZER else selectedTab,
-                        transitionSpec = {
-                            val order = { tab: SonataTab ->
-                                when (tab) {
-                                    SonataTab.HOME -> 0
-                                    SonataTab.LIBRARY -> 1
-                                    SonataTab.EQUALIZER, SonataTab.STATS -> 2
-                                    SonataTab.SETTINGS -> 3
-                                }
-                            }
-                            SonataMotion.screenTransition(forward = order(targetState) >= order(initialState))
-                        },
+                        targetState = selectedTab,
+                        transitionSpec = { fadeIn() togetherWith fadeOut() },
                         label = "primary_screen_transition",
                     ) { screen ->
                         when (screen) {
@@ -305,16 +223,22 @@ fun SonataAppRoot(
                                 tracks = allTracks,
                                 favoriteIds = favoriteIds,
                                 stats = stats,
+                                currentTrack = playback.currentTrack,
                                 currentTrackId = playback.currentTrack?.id,
                                 isPlaying = playback.isPlaying,
+                                shuffleEnabled = playback.shuffleEnabled,
+                                playbackProgress = miniProgress,
                                 hasAudioPermission = hasAudioPermission,
                                 isScanning = isScanning,
                                 onPlayTrack = { track, queue -> viewModel.playTrack(track, queue) },
+                                onPlayPauseCurrent = { viewModel.playback.togglePlayPause() },
+                                onOpenNowPlaying = { viewModel.setNowPlayingExpanded(true) },
                                 onPlayAll = { allTracks.firstOrNull()?.let { viewModel.playTrack(it, allTracks) } },
                                 onShuffleAll = { viewModel.playAllShuffled(allTracks) },
                                 onImportAudio = onImportAudio,
                                 onRequestPermissionAndScan = onRequestPermissionAndScan,
                                 onOpenEqualizer = { viewModel.selectTab(SonataTab.EQUALIZER) },
+                                onOpenStats = { viewModel.selectTab(SonataTab.STATS) },
                                 onOpenSettings = { viewModel.selectTab(SonataTab.SETTINGS) },
                                 onOpenLibrary = { viewModel.selectTab(SonataTab.LIBRARY) },
                                 onToggleFavorite = viewModel::toggleFavorite,
@@ -372,6 +296,7 @@ fun SonataAppRoot(
                                 playbackSpeed = settings.playbackSpeed,
                                 crossfadeSeconds = settings.crossfadeSeconds,
                                 stats = stats,
+                                initialSubTab = if (screen == SonataTab.STATS) StudioSubTab.STATS else StudioSubTab.EQUALIZER,
                                 onToggleEqEnabled = viewModel::setEqEnabled,
                                 onSelectPreset = viewModel::selectEqPreset,
                                 onSelectHeadphoneProfile = viewModel::selectHeadphoneProfile,
@@ -399,6 +324,7 @@ fun SonataAppRoot(
                         }
                     }
 
+                    // Tablet / expanded floating mini player or selection bar
                     if (useRail && !isSecondaryOpen) {
                         if (isSelectionMode) {
                             SelectionActionBar(
@@ -408,22 +334,72 @@ fun SonataAppRoot(
                                 onDelete = { deleteConfirmTracks = selectedTracks },
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .fillMaxWidth(0.75f),
+                                    .fillMaxWidth(0.72f)
+                                    .windowInsetsPadding(WindowInsets.navigationBars),
                             )
                         } else {
                             playback.currentTrack?.let { current ->
-                                Box(
+                                MiniPlayerBar(
+                                    track = current,
+                                    isPlaying = playback.isPlaying,
+                                    isFavorite = current.id in favoriteIds,
+                                    progress = miniProgress,
+                                    onOpenNowPlaying = { viewModel.setNowPlayingExpanded(true) },
+                                    onTogglePlayPause = { viewModel.playback.togglePlayPause() },
+                                    onToggleFavorite = { viewModel.toggleFavorite(current.id) },
+                                    onNext = { viewModel.playback.skipNext() },
+                                    onPrevious = { viewModel.playback.skipPrevious() },
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
-                                        .fillMaxWidth(0.75f),
-                                ) {
-                                    MiniPlayerBar(
-                                        track = current,
-                                        isPlaying = playback.isPlaying,
-                                        progress = miniProgress,
-                                        onOpenNowPlaying = { viewModel.setNowPlayingExpanded(true) },
-                                        onTogglePlayPause = { viewModel.playback.togglePlayPause() },
-                                        onNext = { viewModel.playback.skipNext() },
+                                        .fillMaxWidth(0.72f)
+                                        .windowInsetsPadding(WindowInsets.navigationBars)
+                                        .border(0.8.dp, colors.divider),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Compact phone bottom bar (flush monochrome Tesla styling + safe area insets)
+                AnimatedVisibility(visible = !useRail && !isSecondaryOpen) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(colors.background)
+                            .windowInsetsPadding(WindowInsets.navigationBars),
+                    ) {
+                        AnimatedContent(
+                            targetState = isSelectionMode,
+                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            label = "bottom_bar_mode",
+                        ) { selecting ->
+                            if (selecting) {
+                                SelectionActionBar(
+                                    selectedCount = selectedTracks.size,
+                                    onEdit = { editMetadataTracks = selectedTracks },
+                                    onAddToPlaylist = { playlistPickerTracks = selectedTracks },
+                                    onDelete = { deleteConfirmTracks = selectedTracks },
+                                )
+                            } else {
+                                Column {
+                                    AnimatedVisibility(visible = playback.currentTrack != null) {
+                                        playback.currentTrack?.let { current ->
+                                            MiniPlayerBar(
+                                                track = current,
+                                                isPlaying = playback.isPlaying,
+                                                isFavorite = current.id in favoriteIds,
+                                                progress = miniProgress,
+                                                onOpenNowPlaying = { viewModel.setNowPlayingExpanded(true) },
+                                                onTogglePlayPause = { viewModel.playback.togglePlayPause() },
+                                                onToggleFavorite = { viewModel.toggleFavorite(current.id) },
+                                                onNext = { viewModel.playback.skipNext() },
+                                                onPrevious = { viewModel.playback.skipPrevious() },
+                                            )
+                                        }
+                                    }
+                                    TeslaBottomNavBar(
+                                        selectedTab = selectedTab,
+                                        onSelect = viewModel::selectTab,
                                     )
                                 }
                             }
@@ -433,10 +409,11 @@ fun SonataAppRoot(
             }
         }
 
+        // Full-screen Now Playing control sheet
         AnimatedVisibility(
             visible = isNowPlayingExpanded && playback.currentTrack != null,
-            enter = slideInVertically(SonataMotion.sheetSpring()) { it } + fadeIn(tween(180, easing = SonataMotion.EaseOut)),
-            exit = slideOutVertically(SonataMotion.sheetSpring()) { it } + fadeOut(tween(160, easing = SonataMotion.EaseInOut)),
+            enter = slideInVertically(animationSpec = TeslaMotion.fastOffset) { it },
+            exit = slideOutVertically(animationSpec = TeslaMotion.fastOffset) { it },
         ) {
             val currentId = playback.currentTrack?.id
             NowPlayingSheet(
@@ -458,62 +435,107 @@ fun SonataAppRoot(
                 onSetSleepTimer = viewModel::setSleepTimer,
             )
         }
-    }
 
-    optionsTrack?.let { track ->
-        val isFav = track.id in favoriteIds
-        ModalBottomSheet(
-            onDismissRequest = { optionsTrack = null },
-            shape = RectangleShape,
-            containerColor = MaterialTheme.colorScheme.background,
-            tonalElevation = 0.dp,
-            dragHandle = { PrecisionSheetHandle() },
+        // Track action sheet (pure Tesla bottom sheet)
+        TeslaSheetOverlay(
+            visible = optionsTrack != null,
+            onDismiss = { optionsTrack = null },
         ) {
-            Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AlbumArt(track.artUri, contentDescription = null, size = 48.dp)
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(track.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${track.artist} · ${track.format}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Spacer(Modifier.height(4.dp))
-                SheetActionRow(
-                    Lucide.Heart,
-                    if (isFav) "Remove from Favorites" else "Add to Favorites",
-                    tint = if (isFav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                ) {
-                    viewModel.toggleFavorite(track.id)
-                    optionsTrack = null
-                }
-                SheetActionRow(Lucide.Play, "Play Next") {
-                    viewModel.playNext(track)
-                    optionsTrack = null
-                }
-                SheetActionRow(Lucide.ListMusic, "Add to Queue") {
-                    viewModel.addToQueue(track)
-                    optionsTrack = null
-                }
-                SheetActionRow(Lucide.FolderPlus, "Add to Playlist") {
-                    playlistPickerTracks = listOf(track)
-                    optionsTrack = null
-                }
-                SheetActionRow(Lucide.SquarePen, "Edit Metadata") {
-                    editMetadataTracks = listOf(track)
-                    optionsTrack = null
-                }
-                SheetActionRow(
-                    Lucide.Trash2,
-                    if (track.id.startsWith("ms_")) "Delete or Hide" else "Remove from Library",
-                    tint = MaterialTheme.colorScheme.error,
-                ) {
-                    deleteConfirmTracks = listOf(track)
-                    optionsTrack = null
-                }
-                Spacer(Modifier.height(24.dp))
+            val track = optionsTrack
+            if (track != null) {
+                val isFav = track.id in favoriteIds
+                TeslaListRow(
+                    title = track.title,
+                    subtitle = "${track.artist} · ${track.format}",
+                    leadingContent = {
+                        AlbumArt(
+                            artUri = track.artUri,
+                            contentDescription = null,
+                            size = 44.dp,
+                            shape = RoundedCornerShape(4.dp),
+                        )
+                    },
+                )
+                TeslaHairline()
+                TeslaListRow(
+                    title = if (isFav) "Remove from favorites" else "Add to favorites",
+                    leadingIcon = if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    leadingTint = if (isFav) colors.accentBlue else colors.iconInactive,
+                    onClick = {
+                        viewModel.toggleFavorite(track.id)
+                        optionsTrack = null
+                    },
+                )
+                TeslaListRow(
+                    title = "Play next",
+                    leadingIcon = Icons.Rounded.PlayArrow,
+                    onClick = {
+                        viewModel.playNext(track)
+                        optionsTrack = null
+                    },
+                )
+                TeslaListRow(
+                    title = "Add to queue",
+                    leadingIcon = Icons.Rounded.QueueMusic,
+                    onClick = {
+                        viewModel.addToQueue(track)
+                        optionsTrack = null
+                    },
+                )
+                TeslaListRow(
+                    title = "Add to playlist",
+                    leadingIcon = Icons.Rounded.PlaylistAdd,
+                    onClick = {
+                        playlistPickerTracks = listOf(track)
+                        optionsTrack = null
+                    },
+                )
+                TeslaListRow(
+                    title = "Edit metadata",
+                    leadingIcon = Icons.Rounded.Edit,
+                    onClick = {
+                        editMetadataTracks = listOf(track)
+                        optionsTrack = null
+                    },
+                )
+                TeslaHairline(horizontalPadding = 20.dp)
+                TeslaListRow(
+                    title = if (track.id.startsWith("ms_")) "Delete or hide" else "Remove from library",
+                    titleColor = colors.accentRed,
+                    leadingIcon = Icons.Rounded.Delete,
+                    leadingTint = colors.accentRed,
+                    onClick = {
+                        deleteConfirmTracks = listOf(track)
+                        optionsTrack = null
+                    },
+                )
+            }
+        }
+
+        // Sleek floating Tesla toast notification
+        AnimatedVisibility(
+            visible = toastText != null,
+            enter = slideInVertically(animationSpec = TeslaMotion.fastOffset) { -it } + fadeIn(),
+            exit = slideOutVertically(animationSpec = TeslaMotion.fastOffset) { -it } + fadeOut(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(top = 12.dp, start = 20.dp, end = 20.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(colors.surfaceElevated)
+                    .border(0.8.dp, colors.divider, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                TeslaText(
+                    text = toastText.orEmpty(),
+                    style = SonataUI.type.body,
+                    color = colors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
@@ -576,7 +598,7 @@ fun SonataAppRoot(
 
     if (showQuickCreatePlaylist) {
         PlaylistEditorDialog(
-            title = "New Playlist",
+            title = "New playlist",
             initialName = "",
             initialDescription = "",
             confirmLabel = "Create",
@@ -589,109 +611,56 @@ fun SonataAppRoot(
     }
 }
 
-/**
- * Clean, full-width bottom navigation bar aligned strictly to the active theme:
- * equal 50/50 slots with zero tinted background box. Inactive tabs show icon only;
- * the active tab reveals its uppercase label inline beside the icon above a slim 2.dp accent rule.
- */
 @Composable
-private fun CleanBottomNavBar(
+private fun TeslaBottomNavBar(
     selectedTab: SonataTab,
     onSelect: (SonataTab) -> Unit,
 ) {
+    val colors = SonataUI.colors
     val haptics = LocalHapticFeedback.current
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background),
+            .background(colors.background),
     ) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
+        TeslaHairline()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(58.dp),
+                .heightIn(min = 60.dp)
+                .padding(horizontal = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             PrimaryDestinations.forEach { dest ->
                 val selected = selectedTab == dest.tab
-                val primaryColor = MaterialTheme.colorScheme.primary
-                val tint by animateColorAsState(
-                    targetValue = if (selected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                    animationSpec = SonataMotion.microSpring(),
-                    label = "nav_tint_${dest.label}",
-                )
-                val indicatorFraction by animateFloatAsState(
-                    targetValue = if (selected) 1f else 0f,
-                    animationSpec = SonataMotion.snappySpring(),
-                    label = "nav_indicator_${dest.label}",
-                )
-                val iconScale by animateFloatAsState(
-                    targetValue = if (selected) 1.04f else 1f,
-                    animationSpec = SonataMotion.microSpring(),
-                    label = "nav_scale_${dest.label}",
-                )
-                val interactionSource = remember { MutableInteractionSource() }
-
-                Box(
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .pressScale(interactionSource, pressedScale = 0.94f)
-                        .clickable(interactionSource = interactionSource, indication = null) {
-                            if (!selected) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
+                        .heightIn(min = 48.dp)
+                        .clickable {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSelect(dest.tab)
                         }
+                        .padding(horizontal = 20.dp, vertical = 10.dp)
                         .testTag("nav_${dest.tab.name.lowercase()}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.align(Alignment.Center),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            painter = painterResource(dest.iconRes),
-                            contentDescription = dest.label,
-                            tint = tint,
-                            modifier = Modifier
-                                .size(21.dp)
-                                .graphicsLayer {
-                                    scaleX = iconScale
-                                    scaleY = iconScale
-                                },
-                        )
-                        AnimatedVisibility(
-                            visible = selected,
-                            enter = fadeIn(tween(150, easing = SonataMotion.EaseOut)) +
-                                expandHorizontally(SonataMotion.microSpring(), expandFrom = Alignment.Start),
-                            exit = fadeOut(tween(90, easing = SonataMotion.EaseInOut)) +
-                                shrinkHorizontally(SonataMotion.microSpring(), shrinkTowards = Alignment.Start),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = dest.label.uppercase(),
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontSize = 11.5.sp,
-                                        letterSpacing = 1.4.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    ),
-                                    color = primaryColor,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
-                            }
-                        }
-                    }
-                    // Slim centered accent rule nestled cleanly above the bottom edge
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 8.dp)
-                            .width(28.dp * indicatorFraction)
-                            .height(2.dp)
-                            .background(primaryColor),
+                    TeslaIcon(
+                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                        contentDescription = dest.label,
+                        tint = if (selected) colors.iconActive else colors.iconInactive,
+                        modifier = Modifier.size(22.dp),
                     )
+                    // Only show label for the currently active tab
+                    AnimatedVisibility(visible = selected) {
+                        TeslaText(
+                            text = dest.label,
+                            style = SonataUI.type.button,
+                            color = colors.textPrimary,
+                        )
+                    }
                 }
             }
         }
@@ -699,99 +668,60 @@ private fun CleanBottomNavBar(
 }
 
 @Composable
-private fun PrecisionNavigationRail(
+private fun TeslaNavRail(
     selectedTab: SonataTab,
     onSelect: (SonataTab) -> Unit,
 ) {
+    val colors = SonataUI.colors
     val haptics = LocalHapticFeedback.current
-    Column(
-        modifier = Modifier
-            .width(78.dp)
-            .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(top = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        PrimaryDestinations.forEach { dest ->
-            val selected = selectedTab == dest.tab
-            val primaryColor = MaterialTheme.colorScheme.primary
-            val tint by animateColorAsState(
-                targetValue = if (selected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                animationSpec = SonataMotion.microSpring(),
-                label = "rail_tint_${dest.label}",
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(68.dp)
-                    .clickable {
-                        if (!selected) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
-                        onSelect(dest.tab)
-                    }
-                    .testTag("rail_${dest.tab.name.lowercase()}"),
-            ) {
-                if (selected) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .width(2.5.dp)
-                            .height(34.dp)
-                            .background(primaryColor),
-                    )
-                }
+
+    Row(modifier = Modifier.fillMaxHeight()) {
+        Column(
+            modifier = Modifier
+                .width(76.dp)
+                .fillMaxHeight()
+                .background(colors.background)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            PrimaryDestinations.forEach { dest ->
+                val selected = selectedTab == dest.tab
                 Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(dest.iconRes),
-                        contentDescription = dest.label,
-                        tint = tint,
-                        modifier = Modifier.size(21.dp),
-                    )
-                    AnimatedVisibility(visible = selected) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = dest.label.uppercase(),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 9.5.sp,
-                                    letterSpacing = 0.9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                                color = tint,
-                                maxLines = 1,
-                            )
+                    modifier = Modifier
+                        .width(64.dp)
+                        .heightIn(min = 48.dp)
+                        .clickable {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(dest.tab)
                         }
+                        .padding(vertical = 8.dp)
+                        .testTag("rail_${dest.tab.name.lowercase()}"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    TeslaIcon(
+                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                        contentDescription = dest.label,
+                        tint = if (selected) colors.iconActive else colors.iconInactive,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    if (selected) {
+                        TeslaText(
+                            text = dest.label,
+                            style = SonataUI.type.caption,
+                            color = colors.textPrimary,
+                        )
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SheetActionRow(
-    @DrawableRes iconRes: Int,
-    label: String,
-    tint: Color = MaterialTheme.colorScheme.onSurface,
-    onClick: () -> Unit,
-) {
-    Column {
-        Row(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painter = painterResource(iconRes), contentDescription = null, modifier = Modifier.size(20.dp), tint = tint)
-            Spacer(Modifier.width(14.dp))
-            Text(label, style = MaterialTheme.typography.bodyLarge, color = tint)
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                .width(0.8.dp)
+                .fillMaxHeight()
+                .background(colors.divider),
+        )
     }
 }

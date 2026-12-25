@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,16 +11,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,16 +23,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.model.ListeningStats
 import com.example.data.model.formatHoursMinutes
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.res.painterResource
-import com.example.ui.components.Lucide
-import com.example.ui.components.PrecisionPrimaryButton
+import com.example.ui.components.TeslaActionButton
+import com.example.ui.components.TeslaButtonVariant
+import com.example.ui.components.TeslaDialogOverlay
+import com.example.ui.components.TeslaHairline
+import com.example.ui.components.TeslaIcon
+import com.example.ui.components.TeslaIconButton
+import com.example.ui.components.TeslaListRow
+import com.example.ui.components.TeslaProgressBar
+import com.example.ui.components.TeslaText
+import com.example.ui.theme.SonataUI
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -49,257 +48,182 @@ fun StatsScreen(
     onClearStats: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = SonataUI.colors
     var confirmClear by remember { mutableStateOf(false) }
     val dateFmt = remember { SimpleDateFormat("MMM d · HH:mm", Locale.getDefault()) }
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.background)
             .testTag("stats_screen"),
-        contentPadding = PaddingValues(bottom = 40.dp),
+        contentPadding = PaddingValues(bottom = 52.dp),
     ) {
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column {
-                    Text(
-                        text = "Listening Summary",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Text(
-                        text = "Stored strictly on this device",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (stats.totalPlays > 0) {
-                    IconButton(
-                        onClick = { confirmClear = true },
-                        modifier = Modifier.testTag("clear_stats_button"),
-                    ) {
-                        Icon(painterResource(Lucide.Trash2), contentDescription = "Clear listening history", modifier = Modifier.size(20.dp))
+            TeslaListRow(
+                title = "Listening summary",
+                subtitle = "Stored strictly on this device",
+                trailingContent = if (stats.totalPlays > 0) {
+                    {
+                        TeslaIconButton(
+                            onClick = { confirmClear = true },
+                            modifier = Modifier.testTag("clear_stats_button"),
+                        ) {
+                            TeslaIcon(
+                                imageVector = Icons.Rounded.Delete,
+                                contentDescription = "Clear listening history",
+                                tint = colors.accentRed,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
-                }
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                } else null,
+            )
+            TeslaHairline()
         }
 
-        // 2x2 Flat Spec Cell Grid
+        // Architectural 2x2 hairline metric grid
         item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MetricBox(
-                        value = formatHoursMinutes(stats.totalListeningMs),
-                        label = "TIME LISTENED",
-                        modifier = Modifier.weight(1f),
-                    )
-                    MetricBox(
-                        value = stats.totalPlays.toString(),
-                        label = "TOTAL PLAYS",
-                        modifier = Modifier.weight(1f),
-                    )
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    MetricCell(formatHoursMinutes(stats.totalListeningMs), "Time listened", Modifier.weight(1f))
+                    Box(modifier = Modifier.width(0.8.dp).height(88.dp).background(colors.divider))
+                    MetricCell(stats.totalPlays.toString(), "Total plays", Modifier.weight(1f))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MetricBox(
-                        value = stats.uniqueTracksPlayed.toString(),
-                        label = "UNIQUE TRACKS",
-                        modifier = Modifier.weight(1f),
-                    )
-                    MetricBox(
-                        value = "${stats.streakDays}d",
-                        label = "ACTIVE STREAK",
-                        modifier = Modifier.weight(1f),
-                    )
+                TeslaHairline()
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    MetricCell(stats.uniqueTracksPlayed.toString(), "Unique tracks", Modifier.weight(1f))
+                    Box(modifier = Modifier.width(0.8.dp).height(88.dp).background(colors.divider))
+                    MetricCell("${stats.streakDays}d", "Active streak", Modifier.weight(1f))
                 }
+                TeslaHairline()
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
 
         if (stats.totalPlays == 0) {
             item {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(28.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
-                        text = "No playback records yet",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "Play any track for 5 seconds or more and your local listening statistics will appear here.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    TeslaText("No playback records yet", style = SonataUI.type.rowTitle)
+                    TeslaText(
+                        "Play any track for 5 seconds or more and your local listening statistics will appear here.",
+                        style = SonataUI.type.bodyMuted,
+                        color = colors.textSecondary,
                     )
                 }
             }
         } else {
             if (stats.topSongs.isNotEmpty()) {
                 item {
-                    Text(
-                        text = "TOP TRACKS",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
-                    )
-                }
-                val maxPlays = stats.topSongs.maxOf { it.playCount }.coerceAtLeast(1)
-                itemsIndexed(stats.topSongs, key = { _, it -> "top_${it.trackId}" }) { idx, song ->
+                    val maxPlays = stats.topSongs.maxOf { it.playCount }.coerceAtLeast(1)
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = "%02d".format(idx + 1),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.width(32.dp),
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = song.title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = song.artist,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                        TeslaText("Top tracks", style = SonataUI.type.sectionTitle)
+                        stats.topSongs.forEachIndexed { idx, song ->
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    TeslaText(
+                                        text = "%02d".format(idx + 1),
+                                        style = SonataUI.type.mono,
+                                        color = colors.accentBlue,
+                                        modifier = Modifier.width(32.dp),
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        TeslaText(song.title, style = SonataUI.type.rowTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        TeslaText(song.artist, style = SonataUI.type.caption, color = colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    TeslaText("${song.playCount}×", style = SonataUI.type.mono, color = colors.textPrimary)
+                                }
+                                TeslaProgressBar(
+                                    progress = song.playCount.toFloat() / maxPlays.toFloat(),
+                                    height = 2.dp,
+                                    activeColor = if (idx == 0) colors.accentGreen else colors.textPrimary,
+                                    trackColor = colors.divider,
                                 )
                             }
-                            Text(
-                                text = "${song.playCount}×",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(3.dp)
-                                .background(MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(song.playCount.toFloat() / maxPlays.toFloat())
-                                    .height(3.dp)
-                                    .background(MaterialTheme.colorScheme.primary),
-                            )
                         }
                     }
+                    TeslaHairline()
                 }
             }
 
-            item {
-                Spacer(Modifier.height(16.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Text(
-                    text = "RECENT PLAYS",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 18.dp),
-                )
-            }
-            itemsIndexed(stats.recentHistory.take(12), key = { _, it -> "hist_${it.id}" }) { _, item ->
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(item.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                        }
-                        Text(
-                            text = dateFmt.format(Date(item.playedAtMs)),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (stats.recentHistory.isNotEmpty()) {
+                item {
+                    val recent = stats.recentHistory.take(12)
+                    Column {
+                        TeslaText(
+                            text = "Recent plays",
+                            style = SonataUI.type.sectionTitle,
+                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
                         )
+                        recent.forEachIndexed { idx, item ->
+                            TeslaListRow(
+                                title = item.title,
+                                subtitle = item.artist,
+                                trailingText = dateFmt.format(Date(item.playedAtMs)),
+                            )
+                            if (idx < recent.lastIndex) {
+                                TeslaHairline(horizontalPadding = 20.dp)
+                            }
+                        }
                     }
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                    )
                 }
             }
         }
     }
 
     if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            shape = RectangleShape,
-            containerColor = MaterialTheme.colorScheme.background,
-            tonalElevation = 0.dp,
-            modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            title = { Text("Clear listening history?", style = MaterialTheme.typography.titleLarge) },
-            text = { Text("This deletes your local play telemetry stored on this device.", style = MaterialTheme.typography.bodyMedium) },
-            confirmButton = {
-                PrecisionPrimaryButton(
-                    label = "CLEAR",
+        TeslaDialogOverlay(
+            title = "Clear listening history?",
+            onDismiss = { confirmClear = false },
+            content = {
+                TeslaText(
+                    "This deletes your local play telemetry stored on this device.",
+                    style = SonataUI.type.bodyMuted,
+                    color = colors.textSecondary,
+                )
+            },
+            actions = {
+                TeslaActionButton(
+                    label = "Cancel",
+                    variant = TeslaButtonVariant.SUBTLE,
+                    onClick = { confirmClear = false },
+                )
+                TeslaActionButton(
+                    label = "Clear",
+                    variant = TeslaButtonVariant.DANGER,
                     onClick = {
                         onClearStats()
                         confirmClear = false
                     },
                 )
             },
-            dismissButton = {
-                TextButton(onClick = { confirmClear = false }, shape = RectangleShape) {
-                    Text("CANCEL", style = MaterialTheme.typography.labelLarge)
-                }
-            },
         )
     }
 }
 
 @Composable
-private fun MetricBox(
+private fun MetricCell(
     value: String,
     label: String,
     modifier: Modifier = Modifier,
 ) {
+    val colors = SonataUI.colors
     Column(
         modifier = modifier
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            .padding(18.dp),
+            .height(88.dp)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        TeslaText(text = value, style = SonataUI.type.metricLarge, maxLines = 1)
+        Spacer(Modifier.height(2.dp))
+        TeslaText(text = label, style = SonataUI.type.caption, color = colors.textSecondary)
     }
 }

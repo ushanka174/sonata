@@ -1,210 +1,55 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.model.Track
 import com.example.data.model.formatDuration
-import com.example.ui.theme.BrandBlue
-import com.example.ui.theme.BrandBlueOnDark
-import com.example.ui.theme.OnDark
-import com.example.ui.theme.OnDarkSoft
-import com.example.ui.theme.SonataMotion
-import com.example.ui.theme.StripeBlueDark
-import com.example.ui.theme.StripeBlueLight
-import com.example.ui.theme.StripeRed
-import com.example.ui.theme.SurfaceDark
-import com.example.ui.theme.SurfaceDarkElevated
-import com.example.ui.theme.SurfaceDarkHighest
-import com.example.ui.theme.pressScale
-
-@Composable
-fun TricolorStripeDivider(
-    modifier: Modifier = Modifier,
-    height: Dp = 3.dp,
-) {
-    Row(modifier = modifier.fillMaxWidth().height(height)) {
-        Box(modifier = Modifier.weight(1f).height(height).background(StripeBlueLight))
-        Box(modifier = Modifier.weight(1f).height(height).background(StripeBlueDark))
-        Box(modifier = Modifier.weight(1f).height(height).background(StripeRed))
-    }
-}
-
-@Composable
-fun PrecisionPrimaryButton(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    leadingIcon: @Composable (() -> Unit)? = null,
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        interactionSource = interactionSource,
-        shape = RectangleShape,
-        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = BrandBlue,
-            contentColor = Color.White,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .pressScale(interactionSource, pressedScale = 0.96f),
-    ) {
-        if (leadingIcon != null) {
-            leadingIcon()
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(
-            text = label.uppercase(),
-            style = MaterialTheme.typography.titleSmall.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.0.sp,
-                fontSize = 13.sp,
-            ),
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-fun PrecisionSecondaryButton(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    onDark: Boolean = false,
-    leadingIcon: @Composable (() -> Unit)? = null,
-) {
-    val borderColor = if (onDark) OnDark.copy(alpha = 0.65f) else MaterialTheme.colorScheme.outline
-    val contentColor = if (onDark) OnDark else MaterialTheme.colorScheme.onSurface
-    val interactionSource = remember { MutableInteractionSource() }
-    OutlinedButton(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape = RectangleShape,
-        border = BorderStroke(1.dp, borderColor),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (onDark) Color.Transparent else MaterialTheme.colorScheme.background,
-            contentColor = contentColor,
-        ),
-        contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp),
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .pressScale(interactionSource, pressedScale = 0.96f),
-    ) {
-        if (leadingIcon != null) {
-            leadingIcon()
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(
-            text = label.uppercase(),
-            style = MaterialTheme.typography.titleSmall.copy(
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.0.sp,
-                fontSize = 13.sp,
-            ),
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-fun PrecisionTextLink(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.onSurface,
-) {
-    Row(
-        modifier = modifier
-            .clickable(onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label.uppercase(),
-            style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp, letterSpacing = 1.4.sp),
-            color = color,
-        )
-        Spacer(Modifier.width(2.dp))
-        Icon(
-            painter = painterResource(Lucide.ChevronRight),
-            contentDescription = null,
-            tint = color,
-            modifier = Modifier.size(15.dp),
-        )
-    }
-}
+import com.example.ui.theme.SonataUI
 
 @Composable
 fun AlbumArt(
@@ -212,12 +57,13 @@ fun AlbumArt(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     size: Dp? = null,
-    shape: Shape = RectangleShape,
+    shape: Shape = RoundedCornerShape(6.dp),
 ) {
+    val colors = SonataUI.colors
     val previewPainter = if (LocalInspectionMode.current) {
         painterResource(R.drawable.img_album_placeholder_1798161501587)
     } else null
-    val sizedModifier = if (size != null) modifier.size(size) else modifier
+    val base = if (size != null) modifier.size(size) else modifier
 
     AsyncImage(
         model = artUri ?: R.drawable.img_album_placeholder_1798161501587,
@@ -225,79 +71,30 @@ fun AlbumArt(
         placeholder = previewPainter ?: painterResource(R.drawable.img_album_placeholder_1798161501587),
         error = painterResource(R.drawable.img_album_placeholder_1798161501587),
         contentScale = ContentScale.Crop,
-        modifier = sizedModifier.background(MaterialTheme.colorScheme.surfaceContainer),
+        modifier = base
+            .clip(shape)
+            .background(colors.surface)
+            .border(0.6.dp, colors.divider, shape),
     )
-}
-
-@Composable
-fun LiveEqualizerBars(
-    isPlaying: Boolean,
-    modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.primary,
-) {
-    val infinite = rememberInfiniteTransition(label = "eq_bars")
-    val ease = androidx.compose.animation.core.FastOutSlowInEasing
-    val raw1 by infinite.animateFloat(
-        initialValue = 0.22f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(460, easing = ease), RepeatMode.Reverse),
-        label = "b1",
-    )
-    val raw2 by infinite.animateFloat(
-        initialValue = 0.90f,
-        targetValue = 0.18f,
-        animationSpec = infiniteRepeatable(tween(580, easing = ease), RepeatMode.Reverse),
-        label = "b2",
-    )
-    val raw3 by infinite.animateFloat(
-        initialValue = 0.30f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(tween(400, easing = ease), RepeatMode.Reverse),
-        label = "b3",
-    )
-    val amplitude by animateFloatAsState(
-        targetValue = if (isPlaying) 1f else 0f,
-        animationSpec = SonataMotion.smoothSpring(),
-        label = "eq_amp",
-    )
-
-    val rest = listOf(0.24f, 0.44f, 0.28f)
-    val active = listOf(raw1, raw2, raw3)
-
-    Row(
-        modifier = modifier.height(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        active.indices.forEach { i ->
-            val frac = rest[i] + (active[i] - rest[i]) * amplitude
-            Box(
-                modifier = Modifier
-                    .width(2.5.dp)
-                    .height((14f * frac).dp)
-                    .background(color),
-            )
-        }
-    }
 }
 
 @Composable
 fun FormatBadge(
     label: String,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
+    val colors = SonataUI.colors
     Box(
         modifier = modifier
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            .background(containerColor)
+            .clip(RoundedCornerShape(3.dp))
+            .background(colors.surface)
+            .border(0.6.dp, colors.divider, RoundedCornerShape(3.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     ) {
-        Text(
+        TeslaText(
             text = label.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = contentColor,
+            style = SonataUI.type.monoSmall,
+            color = colors.textSecondary,
         )
     }
 }
@@ -309,32 +106,37 @@ fun SectionHeader(
     onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val colors = SonataUI.colors
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 20.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
+        TeslaText(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground,
+            style = SonataUI.type.sectionTitle,
+            color = colors.textSecondary,
         )
         if (actionLabel != null && onAction != null) {
-            PrecisionTextLink(
-                label = actionLabel,
-                onClick = onAction,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .combinedClickable(onClick = onAction)
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                TeslaText(
+                    text = actionLabel,
+                    style = SonataUI.type.label,
+                    color = colors.accentBlue,
+                )
+            }
         }
     }
 }
 
-/**
- * Calm, uncluttered track row: artwork + title + single clean subtitle + trailing menu icon.
- * Supports multi-selection mode (via long-press or Select button) with crisp rectangular checkboxes.
- */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TrackRow(
@@ -350,281 +152,234 @@ fun TrackRow(
     isSelected: Boolean = false,
     onLongClick: (() -> Unit)? = null,
 ) {
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val targetBg = when {
-        selectionMode && isSelected -> primaryColor.copy(alpha = 0.10f)
-        isCurrent && !selectionMode -> MaterialTheme.colorScheme.surfaceContainer
+    val colors = SonataUI.colors
+    val rowBg = when {
+        selectionMode && isSelected -> colors.accentBlue.copy(alpha = 0.14f)
+        isCurrent && !selectionMode -> colors.surfaceSubtle
         else -> Color.Transparent
     }
-    val rowBg by animateColorAsState(
-        targetValue = targetBg,
-        animationSpec = tween(SonataMotion.DurationFast, easing = SonataMotion.EaseOut),
-        label = "row_bg",
-    )
-    val targetTitleColor = when {
-        selectionMode && isSelected -> primaryColor
-        isCurrent && !selectionMode -> primaryColor
-        else -> MaterialTheme.colorScheme.onSurface
-    }
-    val titleColor by animateColorAsState(
-        targetValue = targetTitleColor,
-        animationSpec = tween(SonataMotion.DurationFast, easing = SonataMotion.EaseOut),
-        label = "row_title_color",
-    )
-    val dividerStart by animateDpAsState(
-        targetValue = if (selectionMode) 60.dp else 88.dp,
-        animationSpec = SonataMotion.snappySpring(),
-        label = "divider_inset",
-    )
-    val endPad by animateDpAsState(
-        targetValue = if (selectionMode) 24.dp else 12.dp,
-        animationSpec = SonataMotion.snappySpring(),
-        label = "row_end_pad",
-    )
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 64.dp)
                 .background(rowBg)
                 .combinedClickable(
                     onClick = onClick,
                     onLongClick = onLongClick,
                 )
-                .padding(start = 24.dp, end = endPad, top = 12.dp, bottom = 12.dp)
+                .padding(start = 20.dp, end = 6.dp, top = 8.dp, bottom = 8.dp)
                 .testTag("track_row_${track.id}"),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            AnimatedVisibility(
-                visible = selectionMode,
-                enter = fadeIn(tween(150)) + expandHorizontally(SonataMotion.snappySpring()),
-                exit = fadeOut(tween(120)) + shrinkHorizontally(SonataMotion.snappySpring()),
-            ) {
-                val boxBg by animateColorAsState(
-                    targetValue = if (isSelected) BrandBlue else Color.Transparent,
-                    animationSpec = tween(140),
-                    label = "check_bg",
-                )
-                val boxBorder by animateColorAsState(
-                    targetValue = if (isSelected) BrandBlue else MaterialTheme.colorScheme.outline,
-                    animationSpec = tween(140),
-                    label = "check_border",
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(22.dp)
-                            .background(boxBg)
-                            .border(width = 1.5.dp, color = boxBorder),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = isSelected,
-                            enter = scaleIn(SonataMotion.snappySpring(), initialScale = 0.4f) + fadeIn(tween(100)),
-                            exit = scaleOut(tween(90), targetScale = 0.4f) + fadeOut(tween(90)),
-                        ) {
-                            Icon(
-                                painter = painterResource(Lucide.Check),
-                                contentDescription = "Selected",
-                                tint = Color.White,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
+            if (selectionMode) {
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(if (isSelected) colors.accentBlue else Color.Transparent)
+                        .border(
+                            width = 1.5.dp,
+                            color = if (isSelected) colors.accentBlue else colors.textMuted,
+                            shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isSelected) {
+                        TeslaIcon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = "Selected",
+                            tint = Color.White,
+                            modifier = Modifier.size(14.dp),
+                        )
                     }
-                    Spacer(Modifier.width(14.dp))
                 }
             }
 
             Box(contentAlignment = Alignment.Center) {
                 AlbumArt(
                     artUri = track.artUri,
-                    contentDescription = stringResource(R.string.cd_album_art),
-                    size = 48.dp,
+                    contentDescription = track.title,
+                    size = 44.dp,
+                    shape = RoundedCornerShape(4.dp),
                 )
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = isCurrent && !selectionMode,
-                    enter = fadeIn(tween(180)),
-                    exit = fadeOut(tween(140)),
-                ) {
+                if (isCurrent && !selectionMode) {
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
-                            .background(Color(0xFF1A2129).copy(alpha = 0.60f)),
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color.Black.copy(alpha = 0.56f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        LiveEqualizerBars(isPlaying = isPlaying, color = Color.White)
+                        TeslaIcon(
+                            imageVector = Icons.Rounded.GraphicEq,
+                            contentDescription = if (isPlaying) "Playing" else "Paused",
+                            tint = if (isPlaying) colors.accentGreen else Color.White,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
             }
 
-            Spacer(Modifier.width(16.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                TeslaText(
                     text = track.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = titleColor,
+                    style = SonataUI.type.rowTitle,
+                    color = if (isCurrent && !selectionMode) colors.accentGreen else colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "${track.artist} · ${formatDuration(track.durationMs)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                TeslaText(
+                    text = "${track.artist} · ${track.format}",
+                    style = SonataUI.type.rowSubtitle,
+                    color = colors.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            AnimatedVisibility(
-                visible = !selectionMode,
-                enter = fadeIn(tween(140)) + expandHorizontally(),
-                exit = fadeOut(tween(100)) + shrinkHorizontally(),
-            ) {
-                IconButton(onClick = onMoreClick) {
-                    Icon(
-                        painter = painterResource(Lucide.EllipsisVertical),
+            if (!selectionMode) {
+                TeslaText(
+                    text = formatDuration(track.durationMs),
+                    style = SonataUI.type.monoSmall,
+                    color = colors.textMuted,
+                )
+                TeslaIconButton(onClick = onMoreClick) {
+                    TeslaIcon(
+                        imageVector = Icons.Rounded.MoreHoriz,
                         contentDescription = stringResource(R.string.cd_more_options),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = colors.iconInactive,
                         modifier = Modifier.size(20.dp),
                     )
                 }
+            } else {
+                Spacer(Modifier.width(12.dp))
             }
         }
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-            thickness = 1.dp,
-            modifier = Modifier.padding(start = dividerStart, end = 24.dp),
-        )
+        TeslaHairline(horizontalPadding = 20.dp)
     }
 }
 
-/**
- * Sharp dark-navy BMW mini-player docked directly above the bottom navigation rail,
- * aligned strictly to the 24.dp horizontal grid with a flat 2.dp blue progress line.
- */
 @Composable
 fun MiniPlayerBar(
     track: Track,
     isPlaying: Boolean,
+    isFavorite: Boolean,
     progress: Float,
     onOpenNowPlaying: () -> Unit,
     onTogglePlayPause: () -> Unit,
+    onToggleFavorite: () -> Unit,
     onNext: () -> Unit,
+    onPrevious: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val smoothProgress by animateFloatAsState(
-        targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = SonataMotion.smoothSpring(),
-        label = "mini_progress",
-    )
-    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val barBg = if (isDark) SurfaceDarkElevated else MaterialTheme.colorScheme.surfaceContainerLow
-    val trackBg = if (isDark) SurfaceDarkHighest else MaterialTheme.colorScheme.outlineVariant
-    val accentColor = if (isDark) BrandBlueOnDark else MaterialTheme.colorScheme.primary
-    val titleColor = if (isDark) OnDark else MaterialTheme.colorScheme.onSurface
-    val subtitleColor = if (isDark) OnDarkSoft else MaterialTheme.colorScheme.onSurfaceVariant
+    val colors = SonataUI.colors
+    var dragX by remember { mutableFloatStateOf(0f) }
+    var dragY by remember { mutableFloatStateOf(0f) }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(barBg)
-            .clickable {
-                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                onOpenNowPlaying()
+            .background(colors.surface)
+            .pointerInput(track.id) {
+                detectHorizontalDragGestures(
+                    onDragStart = { dragX = 0f },
+                    onDragEnd = {
+                        if (dragX < -72f) onNext()
+                        else if (dragX > 72f) onPrevious()
+                        dragX = 0f
+                    },
+                    onDragCancel = { dragX = 0f },
+                ) { _, amount -> dragX += amount }
             }
+            .pointerInput(track.id) {
+                detectVerticalDragGestures(
+                    onDragStart = { dragY = 0f },
+                    onDragEnd = {
+                        if (dragY < -44f) onOpenNowPlaying()
+                        dragY = 0f
+                    },
+                    onDragCancel = { dragY = 0f },
+                ) { _, amount -> dragY += amount }
+            }
+            .combinedClickable(onClick = onOpenNowPlaying)
             .testTag("mini_player_bar"),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(trackBg),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(smoothProgress)
-                    .height(2.dp)
-                    .background(accentColor),
-            )
-        }
+        TeslaProgressBar(
+            progress = progress,
+            height = 2.dp,
+            activeColor = if (isPlaying) colors.accentGreen else colors.textMuted,
+            trackColor = colors.divider,
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp)
-                .padding(start = 24.dp, end = 12.dp),
+                .heightIn(min = 60.dp)
+                .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AnimatedContent(
-                targetState = track,
-                transitionSpec = {
-                    (fadeIn(tween(180, easing = SonataMotion.EaseOut)) +
-                        slideInVertically(SonataMotion.sheetSpring()) { it / 3 }) togetherWith
-                        (fadeOut(tween(110)) +
-                            slideOutVertically(tween(110)) { -it / 3 })
-                },
-                label = "mini_track_info",
+            AlbumArt(
+                artUri = track.artUri,
+                contentDescription = stringResource(R.string.cd_album_art),
+                size = 40.dp,
+                shape = RoundedCornerShape(4.dp),
+            )
+            Column(
                 modifier = Modifier.weight(1f),
-            ) { shown ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AlbumArt(
-                        artUri = shown.artUri,
-                        contentDescription = stringResource(R.string.cd_album_art),
-                        size = 40.dp,
+                verticalArrangement = Arrangement.spacedBy(1.dp),
+            ) {
+                TeslaText(
+                    text = track.title,
+                    style = SonataUI.type.rowTitle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    TeslaStatusDot(
+                        color = if (isPlaying) colors.accentGreen else colors.textMuted,
+                        size = 5.dp,
                     )
-                    Spacer(Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = shown.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = titleColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = shown.artist,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = subtitleColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    TeslaText(
+                        text = track.artist,
+                        style = SonataUI.type.caption,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
-            IconButton(
-                onClick = {
-                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                    onTogglePlayPause()
-                },
+            TeslaIconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier.testTag("mini_player_favorite"),
+            ) {
+                TeslaIcon(
+                    imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
+                    contentDescription = stringResource(R.string.cd_favorite),
+                    tint = if (isFavorite) colors.accentBlue else colors.iconInactive,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            TeslaIconButton(
+                onClick = onTogglePlayPause,
+                filled = true,
+                active = isPlaying,
+                activeColor = colors.controlFillActive,
                 modifier = Modifier.testTag("mini_player_play_pause"),
             ) {
-                AnimatedContent(
-                    targetState = isPlaying,
-                    transitionSpec = { SonataMotion.iconTransition() },
-                    label = "mini_play_icon",
-                ) { playing ->
-                    Icon(
-                        painter = painterResource(if (playing) Lucide.Pause else Lucide.Play),
-                        contentDescription = stringResource(R.string.cd_play_pause),
-                        tint = accentColor,
-                        modifier = Modifier.size(21.dp),
-                    )
-                }
-            }
-            IconButton(
-                onClick = {
-                    haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                    onNext()
-                },
-                modifier = Modifier.testTag("mini_player_next"),
-            ) {
-                Icon(
-                    painter = painterResource(Lucide.SkipForward),
-                    contentDescription = stringResource(R.string.cd_next_track),
-                    tint = titleColor,
-                    modifier = Modifier.size(19.dp),
+                TeslaIcon(
+                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = stringResource(R.string.cd_play_pause),
+                    tint = if (isPlaying) colors.onControlActive else colors.iconActive,
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
