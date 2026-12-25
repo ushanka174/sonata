@@ -520,7 +520,12 @@ fun MiniPlayerBar(
         label = "mini_progress",
     )
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val barBg = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) SurfaceDarkElevated else SurfaceDark
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val barBg = if (isDark) SurfaceDarkElevated else MaterialTheme.colorScheme.surfaceContainerLow
+    val trackBg = if (isDark) SurfaceDarkHighest else MaterialTheme.colorScheme.outlineVariant
+    val accentColor = if (isDark) BrandBlueOnDark else MaterialTheme.colorScheme.primary
+    val titleColor = if (isDark) OnDark else MaterialTheme.colorScheme.onSurface
+    val subtitleColor = if (isDark) OnDarkSoft else MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(
         modifier = modifier
@@ -536,13 +541,13 @@ fun MiniPlayerBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(2.dp)
-                .background(SurfaceDarkHighest),
+                .background(trackBg),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(smoothProgress)
                     .height(2.dp)
-                    .background(BrandBlueOnDark),
+                    .background(accentColor),
             )
         }
         Row(
@@ -574,14 +579,14 @@ fun MiniPlayerBar(
                         Text(
                             text = shown.title,
                             style = MaterialTheme.typography.titleSmall,
-                            color = OnDark,
+                            color = titleColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = shown.artist,
                             style = MaterialTheme.typography.bodySmall,
-                            color = OnDarkSoft,
+                            color = subtitleColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -603,7 +608,7 @@ fun MiniPlayerBar(
                     Icon(
                         painter = painterResource(if (playing) Lucide.Pause else Lucide.Play),
                         contentDescription = stringResource(R.string.cd_play_pause),
-                        tint = BrandBlueOnDark,
+                        tint = accentColor,
                         modifier = Modifier.size(21.dp),
                     )
                 }
@@ -618,7 +623,7 @@ fun MiniPlayerBar(
                 Icon(
                     painter = painterResource(Lucide.SkipForward),
                     contentDescription = stringResource(R.string.cd_next_track),
-                    tint = OnDark,
+                    tint = titleColor,
                     modifier = Modifier.size(19.dp),
                 )
             }

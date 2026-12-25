@@ -89,7 +89,7 @@ fun HomeScreen(
     }
 
     val heroPreview = if (LocalInspectionMode.current) {
-        painterResource(R.drawable.img_hero_banner_1798161499111)
+        painterResource(R.drawable.img_hero_architecture_1798169512017)
     } else null
     val emptyPreview = if (LocalInspectionMode.current) {
         painterResource(R.drawable.img_empty_library_1798161500787)
@@ -163,22 +163,23 @@ fun HomeScreen(
                     .background(SurfaceDark),
             ) {
                 AsyncImage(
-                    model = R.drawable.img_hero_banner_1798161499111,
+                    model = R.drawable.img_hero_architecture_1798169512017,
                     contentDescription = "Sonata acoustic banner",
                     placeholder = heroPreview,
                     error = heroPreview,
                     contentScale = ContentScale.Crop,
-                    alpha = 0.48f,
+                    alpha = 0.85f,
                     modifier = Modifier.matchParentSize(),
                 )
                 Box(
                     modifier = Modifier
                         .matchParentSize()
                         .background(
-                            Brush.verticalGradient(
+                            Brush.horizontalGradient(
                                 colors = listOf(
+                                    SurfaceDark.copy(alpha = 0.90f),
                                     SurfaceDark.copy(alpha = 0.55f),
-                                    SurfaceDark.copy(alpha = 0.88f),
+                                    SurfaceDark.copy(alpha = 0.25f),
                                 )
                             )
                         ),
@@ -382,10 +383,7 @@ private fun MinimalFavoriteCard(
         modifier = Modifier
             .width(148.dp)
             .background(MaterialTheme.colorScheme.surfaceContainer)
-            .border(
-                width = 1.dp,
-                color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-            )
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
             .clickable(onClick = onClick),
     ) {
         AlbumArt(
@@ -410,6 +408,14 @@ private fun MinimalFavoriteCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (isCurrent) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(MaterialTheme.colorScheme.primary),
             )
         }
     }

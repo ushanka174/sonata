@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.R
 import androidx.annotation.DrawableRes
 import com.example.data.local.SonataSettings
@@ -208,7 +209,7 @@ fun SettingsCreditsScreen(
                                 color = OnDark,
                             )
                             Text(
-                                text = "VERSION 1.0  ·  BUILD 1",
+                                text = "VERSION ${BuildConfig.VERSION_NAME}  ·  BUILD ${BuildConfig.VERSION_CODE}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = OnDarkSoft,
                             )

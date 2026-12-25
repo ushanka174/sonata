@@ -191,7 +191,11 @@ fun SonataAppRoot(
         label = "np_backdrop_alpha",
     )
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) {
         val useRail = maxWidth >= 600.dp
 
         Scaffold(
@@ -218,7 +222,7 @@ fun SonataAppRoot(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .background(MaterialTheme.colorScheme.background)
                             .windowInsetsPadding(WindowInsets.navigationBars),
                     ) {
                         AnimatedContent(
@@ -586,9 +590,9 @@ fun SonataAppRoot(
 }
 
 /**
- * Flagship minimal bottom navigation bar:
- * inactive tabs show icon only; the active tab smoothly expands with spring physics
- * to reveal its uppercase label inline right next to the icon under a sharp blue active rule.
+ * Clean, full-width bottom navigation bar aligned strictly to the active theme:
+ * equal 50/50 slots with zero tinted background box. Inactive tabs show icon only;
+ * the active tab reveals its uppercase label inline beside the icon above a slim 2.dp accent rule.
  */
 @Composable
 private fun CleanBottomNavBar(
@@ -599,15 +603,13 @@ private fun CleanBottomNavBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+            .background(MaterialTheme.colorScheme.background),
     ) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(62.dp)
-                .padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .height(58.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PrimaryDestinations.forEach { dest ->
@@ -618,23 +620,13 @@ private fun CleanBottomNavBar(
                     animationSpec = SonataMotion.microSpring(),
                     label = "nav_tint_${dest.label}",
                 )
-                val bgTint by animateColorAsState(
-                    targetValue = if (selected) primaryColor.copy(alpha = 0.08f) else Color.Transparent,
-                    animationSpec = SonataMotion.microSpring(),
-                    label = "nav_bg_${dest.label}",
-                )
                 val indicatorFraction by animateFloatAsState(
                     targetValue = if (selected) 1f else 0f,
                     animationSpec = SonataMotion.snappySpring(),
                     label = "nav_indicator_${dest.label}",
                 )
-                val tabWeight by animateFloatAsState(
-                    targetValue = if (selected) 1.75f else 1f,
-                    animationSpec = SonataMotion.snappySpring(),
-                    label = "nav_weight_${dest.label}",
-                )
                 val iconScale by animateFloatAsState(
-                    targetValue = if (selected) 1.06f else 1f,
+                    targetValue = if (selected) 1.04f else 1f,
                     animationSpec = SonataMotion.microSpring(),
                     label = "nav_scale_${dest.label}",
                 )
@@ -642,9 +634,8 @@ private fun CleanBottomNavBar(
 
                 Box(
                     modifier = Modifier
-                        .weight(tabWeight)
+                        .weight(1f)
                         .fillMaxHeight()
-                        .background(bgTint)
                         .pressScale(interactionSource, pressedScale = 0.94f)
                         .clickable(interactionSource = interactionSource, indication = null) {
                             if (!selected) {
@@ -654,19 +645,8 @@ private fun CleanBottomNavBar(
                         }
                         .testTag("nav_${dest.tab.name.lowercase()}"),
                 ) {
-                    // Sharp 2.5.dp BMW Blue active rule riding directly on top of the active tab
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth(indicatorFraction)
-                            .height(2.5.dp)
-                            .background(primaryColor),
-                    )
                     Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.align(Alignment.Center),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
@@ -688,7 +668,7 @@ private fun CleanBottomNavBar(
                                 shrinkHorizontally(SonataMotion.microSpring(), shrinkTowards = Alignment.Start),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Spacer(Modifier.width(10.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = dest.label.uppercase(),
                                     style = MaterialTheme.typography.labelLarge.copy(
@@ -703,6 +683,15 @@ private fun CleanBottomNavBar(
                             }
                         }
                     }
+                    // Slim centered accent rule nestled cleanly above the bottom edge
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 8.dp)
+                            .width(28.dp * indicatorFraction)
+                            .height(2.dp)
+                            .background(primaryColor),
+                    )
                 }
             }
         }

@@ -128,7 +128,11 @@ fun NowPlayingSheet(
         (playback.positionMs.toFloat() / playback.durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
-    // Hero dark-navy stage at top + crisp white control deck below (corporate rhythm!)
+    val stageBg = MaterialTheme.colorScheme.surfaceContainerLow
+    val stageTitle = MaterialTheme.colorScheme.onSurface
+    val stageSubtitle = MaterialTheme.colorScheme.onSurfaceVariant
+
+    // Cohesive theme-matched stage + control deck (soft gallery plate on Light, deep navy on Dark)
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -139,12 +143,12 @@ fun NowPlayingSheet(
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag("now_playing_sheet"),
     ) {
-        // Dark Navy Stage Block — supports direct swipe-down to dismiss with spring snap-back
+        // Artwork Stage — supports direct swipe-down to dismiss with spring snap-back
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(SurfaceDark)
+                .background(stageBg)
                 .pointerInput(activePane) {
                     if (activePane != NowPlayingPane.ART) return@pointerInput
                     detectVerticalDragGestures(
@@ -193,7 +197,7 @@ fun NowPlayingSheet(
                     Icon(
                         painter = painterResource(Lucide.ChevronDown),
                         contentDescription = stringResource(R.string.cd_close),
-                        tint = OnDark,
+                        tint = stageTitle,
                         modifier = Modifier.size(26.dp),
                     )
                 }
@@ -201,18 +205,18 @@ fun NowPlayingSheet(
                     Text(
                         text = "NOW PLAYING",
                         style = MaterialTheme.typography.labelSmall,
-                        color = OnDarkSoft,
+                        color = stageSubtitle,
                     )
                     Text(
                         text = track.album,
                         style = MaterialTheme.typography.titleSmall,
-                        color = OnDark,
+                        color = stageTitle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 IconButton(onClick = { showInfoDialog = true }) {
-                    Icon(painterResource(Lucide.Info), contentDescription = "Track info", tint = OnDark, modifier = Modifier.size(20.dp))
+                    Icon(painterResource(Lucide.Info), contentDescription = "Track info", tint = stageTitle, modifier = Modifier.size(20.dp))
                 }
             }
 
@@ -246,6 +250,7 @@ fun NowPlayingSheet(
                                 modifier = Modifier
                                     .fillMaxWidth(0.90f)
                                     .aspectRatio(1f)
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                     .graphicsLayer {
                                         scaleX = artScale
                                         scaleY = artScale
@@ -274,7 +279,9 @@ fun NowPlayingSheet(
             Spacer(Modifier.height(14.dp))
         }
 
-        // Light Control Deck
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
+
+        // Control Deck
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -580,17 +587,22 @@ private fun LyricsPane(
     onSeekTo: (Long) -> Unit,
     onFetchOnline: () -> Unit,
 ) {
+    val accent = MaterialTheme.colorScheme.primary
+    val primaryText = MaterialTheme.colorScheme.onSurface
+    val mutedText = MaterialTheme.colorScheme.onSurfaceVariant
+    val hairline = MaterialTheme.colorScheme.outlineVariant
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SurfaceDarkElevated)
-            .border(1.dp, Color.White.copy(alpha = 0.10f)),
+            .background(MaterialTheme.colorScheme.background)
+            .border(1.dp, hairline),
     ) {
         when {
             lyricsState.isLoading -> {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
-                        color = BrandBlueOnDark,
+                        color = accent,
                         strokeWidth = 2.dp,
                         strokeCap = StrokeCap.Butt,
                     )
@@ -604,14 +616,14 @@ private fun LyricsPane(
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(painterResource(Lucide.Music2), contentDescription = null, modifier = Modifier.size(34.dp), tint = BrandBlueOnDark)
+                    Icon(painterResource(Lucide.Music2), contentDescription = null, modifier = Modifier.size(34.dp), tint = accent)
                     Spacer(Modifier.height(10.dp))
-                    Text("No local lyrics found", style = MaterialTheme.typography.titleMedium, color = OnDark)
+                    Text("No local lyrics found", style = MaterialTheme.typography.titleMedium, color = primaryText)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = lyricsState.errorMessage ?: "Add a matching .lrc file or fetch synced lyrics from LRCLib.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = OnDarkSoft,
+                        color = mutedText,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(16.dp))
@@ -629,10 +641,10 @@ private fun LyricsPane(
                         Text(
                             text = lyricsState.sourceLabel.uppercase(),
                             style = MaterialTheme.typography.labelSmall,
-                            color = BrandBlueOnDark,
+                            color = accent,
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                         )
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
+                        HorizontalDivider(color = hairline)
                     }
                     LazyColumn(
                         state = listState,
@@ -645,7 +657,7 @@ private fun LyricsPane(
                                 text = line.text,
                                 style = if (isActive) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
                                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Light,
-                                color = if (isActive) OnDark else OnDarkSoft.copy(alpha = 0.6f),
+                                color = if (isActive) primaryText else mutedText.copy(alpha = 0.6f),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { onSeekTo(line.timestampMs) }
@@ -666,26 +678,31 @@ private fun QueuePane(
     onJumpTo: (Int) -> Unit,
     onRemove: (Int) -> Unit,
 ) {
+    val accent = MaterialTheme.colorScheme.primary
+    val primaryText = MaterialTheme.colorScheme.onSurface
+    val mutedText = MaterialTheme.colorScheme.onSurfaceVariant
+    val hairline = MaterialTheme.colorScheme.outlineVariant
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(SurfaceDarkElevated)
-            .border(1.dp, Color.White.copy(alpha = 0.10f)),
+            .background(MaterialTheme.colorScheme.background)
+            .border(1.dp, hairline),
     ) {
         Text(
             text = "UP NEXT (${queue.size})",
             style = MaterialTheme.typography.labelLarge,
-            color = OnDark,
+            color = primaryText,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
         )
-        HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
+        HorizontalDivider(color = hairline)
         LazyColumn(contentPadding = PaddingValues(vertical = 4.dp)) {
             itemsIndexed(queue, key = { idx, t -> "${idx}_${t.id}" }) { idx, item ->
                 val isCurrent = idx == currentIndex
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(if (isCurrent) BrandBlueOnDark.copy(alpha = 0.22f) else Color.Transparent)
+                        .background(if (isCurrent) accent.copy(alpha = 0.10f) else Color.Transparent)
                         .clickable { onJumpTo(idx) }
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -696,25 +713,25 @@ private fun QueuePane(
                         Text(
                             item.title,
                             style = MaterialTheme.typography.titleSmall,
-                            color = if (isCurrent) BrandBlueOnDark else OnDark,
+                            color = if (isCurrent) accent else primaryText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             item.artist,
                             style = MaterialTheme.typography.bodySmall,
-                            color = OnDarkSoft,
+                            color = mutedText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                     if (!isCurrent) {
                         IconButton(onClick = { onRemove(idx) }) {
-                            Icon(painterResource(Lucide.X), contentDescription = "Remove from queue", tint = OnDarkSoft, modifier = Modifier.size(18.dp))
+                            Icon(painterResource(Lucide.X), contentDescription = "Remove from queue", tint = mutedText, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
-                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                HorizontalDivider(color = hairline)
             }
         }
     }
