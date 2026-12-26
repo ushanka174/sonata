@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -45,11 +47,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.R
+import com.example.audio.PlaybackPosition
 import com.example.data.model.Track
 import com.example.data.model.formatDuration
 import com.example.ui.theme.SonataUI
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 fun AlbumArt(
@@ -60,16 +66,30 @@ fun AlbumArt(
     shape: Shape = RoundedCornerShape(6.dp),
 ) {
     val colors = SonataUI.colors
+    val context = LocalContext.current
+    val density = LocalDensity.current
     val previewPainter = if (LocalInspectionMode.current) {
         painterResource(R.drawable.img_album_placeholder_1798161501587)
     } else null
     val base = if (size != null) modifier.size(size) else modifier
+    val targetPx = remember(size, density) {
+        if (size != null) with(density) { size.roundToPx() }.coerceAtLeast(64) else 512
+    }
+    val model = remember(artUri, targetPx, context) {
+        ImageRequest.Builder(context)
+            .data(artUri ?: R.drawable.img_album_placeholder_1798161501587)
+            .size(targetPx, targetPx)
+            .crossfade(false)
+            .allowHardware(true)
+            .build()
+    }
+    val fallbackPainter = painterResource(R.drawable.img_album_placeholder_1798161501587)
 
     AsyncImage(
-        model = artUri ?: R.drawable.img_album_placeholder_1798161501587,
+        model = model,
         contentDescription = contentDescription,
-        placeholder = previewPainter ?: painterResource(R.drawable.img_album_placeholder_1798161501587),
-        error = painterResource(R.drawable.img_album_placeholder_1798161501587),
+        placeholder = previewPainter ?: fallbackPainter,
+        error = fallbackPainter,
         contentScale = ContentScale.Crop,
         modifier = base
             .clip(shape)
@@ -270,7 +290,7 @@ fun MiniPlayerBar(
     track: Track,
     isPlaying: Boolean,
     isFavorite: Boolean,
-    progress: Float,
+    positionFlow: StateFlow<PlaybackPosition>,
     onOpenNowPlaying: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onToggleFavorite: () -> Unit,
@@ -310,11 +330,9 @@ fun MiniPlayerBar(
             .combinedClickable(onClick = onOpenNowPlaying)
             .testTag("mini_player_bar"),
     ) {
-        TeslaProgressBar(
-            progress = progress,
-            height = 2.dp,
-            activeColor = if (isPlaying) colors.accentGreen else colors.textMuted,
-            trackColor = colors.divider,
+        MiniPlayerProgressLine(
+            positionFlow = positionFlow,
+            isPlaying = isPlaying,
         )
         Row(
             modifier = Modifier
@@ -384,4 +402,22 @@ fun MiniPlayerBar(
             }
         }
     }
+}
+
+@Composable
+private fun MiniPlayerProgressLine(
+    positionFlow: StateFlow<PlaybackPosition>,
+    isPlaying: Boolean,
+) {
+    val colors = SonataUI.colors
+    val pos by positionFlow.collectAsStateWithLifecycle()
+    val progress = if (pos.durationMs > 0L) {
+        (pos.positionMs.toFloat() / pos.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+    TeslaProgressBar(
+        progress = progress,
+        height = 2.dp,
+        activeColor = if (isPlaying) colors.accentGreen else colors.textMuted,
+        trackColor = colors.divider,
+    )
 }

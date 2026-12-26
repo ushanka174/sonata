@@ -273,7 +273,7 @@ fun SonataTheme(
     }
 
     val colors = if (isDark) TeslaDarkColors else TeslaLightColors
-    val typography = buildTypography(colors)
+    val typography = remember(colors) { buildTypography(colors) }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -285,10 +285,12 @@ fun SonataTheme(
         }
     }
 
-    val selectionColors = TextSelectionColors(
-        handleColor = colors.accentBlue,
-        backgroundColor = colors.accentBlue.copy(alpha = 0.28f),
-    )
+    val selectionColors = remember(colors.accentBlue) {
+        TextSelectionColors(
+            handleColor = colors.accentBlue,
+            backgroundColor = colors.accentBlue.copy(alpha = 0.28f),
+        )
+    }
 
     val indication = remember(colors.textPrimary) {
         TeslaPressIndication(colors.textPrimary)

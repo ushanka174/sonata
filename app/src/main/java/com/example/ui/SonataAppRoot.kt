@@ -176,10 +176,6 @@ fun SonataAppRoot(
         viewModel.selectTab(SonataTab.HOME)
     }
 
-    val miniProgress = if (playback.durationMs > 0L) {
-        (playback.positionMs.toFloat() / playback.durationMs.toFloat()).coerceIn(0f, 1f)
-    } else 0f
-
     val isSecondaryOpen = selectedTab == SonataTab.SETTINGS || selectedTab == SonataTab.EQUALIZER || selectedTab == SonataTab.STATS
     var lastPrimaryTab by remember { mutableStateOf(SonataTab.HOME) }
     LaunchedEffect(selectedTab) {
@@ -227,7 +223,7 @@ fun SonataAppRoot(
                                 currentTrackId = playback.currentTrack?.id,
                                 isPlaying = playback.isPlaying,
                                 shuffleEnabled = playback.shuffleEnabled,
-                                playbackProgress = miniProgress,
+                                positionFlow = viewModel.playbackPosition,
                                 hasAudioPermission = hasAudioPermission,
                                 isScanning = isScanning,
                                 onPlayTrack = { track, queue -> viewModel.playTrack(track, queue) },
@@ -300,11 +296,14 @@ fun SonataAppRoot(
                                 onToggleEqEnabled = viewModel::setEqEnabled,
                                 onSelectPreset = viewModel::selectEqPreset,
                                 onSelectHeadphoneProfile = viewModel::selectHeadphoneProfile,
-                                onBandChange = viewModel::setEqBand,
-                                onBassBoostChange = viewModel::setBassBoost,
-                                onVirtualizerChange = viewModel::setVirtualizer,
-                                onPlaybackSpeedChange = viewModel::setPlaybackSpeed,
-                                onCrossfadeChange = viewModel::setCrossfadeSeconds,
+                                onBandChange = { idx, db -> viewModel.setEqBand(idx, db) },
+                                onBassBoostChange = { viewModel.setBassBoost(it) },
+                                onVirtualizerChange = { viewModel.setVirtualizer(it) },
+                                onCommitEq = viewModel::commitEqSettings,
+                                onPlaybackSpeedChange = { viewModel.setPlaybackSpeed(it) },
+                                onCommitPlaybackSpeed = viewModel::commitPlaybackSpeed,
+                                onCrossfadeChange = { viewModel.setCrossfadeSeconds(it) },
+                                onCommitCrossfade = viewModel::commitCrossfadeSeconds,
                                 onClearStats = viewModel::clearStats,
                                 onBack = { viewModel.selectTab(lastPrimaryTab) },
                             )
@@ -343,7 +342,7 @@ fun SonataAppRoot(
                                     track = current,
                                     isPlaying = playback.isPlaying,
                                     isFavorite = current.id in favoriteIds,
-                                    progress = miniProgress,
+                                    positionFlow = viewModel.playbackPosition,
                                     onOpenNowPlaying = { viewModel.setNowPlayingExpanded(true) },
                                     onTogglePlayPause = { viewModel.playback.togglePlayPause() },
                                     onToggleFavorite = { viewModel.toggleFavorite(current.id) },
@@ -388,7 +387,7 @@ fun SonataAppRoot(
                                                 track = current,
                                                 isPlaying = playback.isPlaying,
                                                 isFavorite = current.id in favoriteIds,
-                                                progress = miniProgress,
+                                                positionFlow = viewModel.playbackPosition,
                                                 onOpenNowPlaying = { viewModel.setNowPlayingExpanded(true) },
                                                 onTogglePlayPause = { viewModel.playback.togglePlayPause() },
                                                 onToggleFavorite = { viewModel.toggleFavorite(current.id) },
@@ -418,6 +417,7 @@ fun SonataAppRoot(
             val currentId = playback.currentTrack?.id
             NowPlayingSheet(
                 playback = playback,
+                positionFlow = viewModel.playbackPosition,
                 lyricsState = lyricsState,
                 isFavorite = currentId != null && currentId in favoriteIds,
                 onClose = { viewModel.setNowPlayingExpanded(false) },

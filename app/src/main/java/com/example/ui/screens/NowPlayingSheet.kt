@@ -69,7 +69,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.audio.PlaybackPosition
 import com.example.audio.PlaybackUiState
 import com.example.data.model.RepeatMode
 import com.example.data.model.Track
@@ -88,6 +90,7 @@ import com.example.ui.components.TeslaSheetOverlay
 import com.example.ui.components.TeslaSlider
 import com.example.ui.components.TeslaText
 import com.example.ui.theme.SonataUI
+import kotlinx.coroutines.flow.StateFlow
 
 private enum class NowPlayingPane(val label: String) {
     ART("Art"),
@@ -99,6 +102,7 @@ private enum class NowPlayingPane(val label: String) {
 @Composable
 fun NowPlayingSheet(
     playback: PlaybackUiState,
+    positionFlow: StateFlow<PlaybackPosition>,
     lyricsState: LyricsUiState,
     isFavorite: Boolean,
     onClose: () -> Unit,
@@ -125,10 +129,6 @@ fun NowPlayingSheet(
     var showSleepSheet by remember { mutableStateOf(false) }
     var showInfoSheet by remember { mutableStateOf(false) }
     var dragY by remember { mutableFloatStateOf(0f) }
-
-    val progress = if (playback.durationMs > 0L) {
-        (playback.positionMs.toFloat() / playback.durationMs.toFloat()).coerceIn(0f, 1f)
-    } else 0f
 
     Box(
         modifier = modifier
@@ -253,7 +253,7 @@ fun NowPlayingSheet(
                         NowPlayingPane.LYRICS -> {
                             LyricsPane(
                                 lyricsState = lyricsState,
-                                positionMs = playback.positionMs,
+                                positionFlow = positionFlow,
                                 onSeekTo = onSeekTo,
                                 onFetchOnline = onFetchLyricsOnline,
                             )
@@ -320,34 +320,14 @@ fun NowPlayingSheet(
                     }
                 }
 
-                // Precision hairline scrubber
-                TeslaSlider(
-                    value = progress,
-                    onValueChange = { frac -> onSeekTo((frac * playback.durationMs).toLong()) },
-                    activeColor = if (playback.isPlaying) colors.accentGreen else colors.textPrimary,
-                    trackColor = colors.divider,
+                // Precision hairline scrubber (isolated tick consumer)
+                NowPlayingScrubberSection(
+                    positionFlow = positionFlow,
+                    isPlaying = playback.isPlaying,
+                    sampleRateHz = track.sampleRateHz,
+                    bitrateKbps = track.bitrateKbps,
+                    onSeekTo = onSeekTo,
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    TeslaText(
-                        text = formatDuration(playback.positionMs),
-                        style = SonataUI.type.monoSmall,
-                        color = colors.textSecondary,
-                    )
-                    TeslaText(
-                        text = "${track.sampleRateHz / 1000.0} kHz" +
-                            if (track.bitrateKbps > 0) " · ${track.bitrateKbps} kbps" else "",
-                        style = SonataUI.type.monoSmall,
-                        color = colors.textMuted,
-                    )
-                    TeslaText(
-                        text = formatDuration(playback.durationMs),
-                        style = SonataUI.type.monoSmall,
-                        color = colors.textSecondary,
-                    )
-                }
 
                 Spacer(Modifier.height(6.dp))
 
@@ -521,13 +501,60 @@ fun NowPlayingSheet(
 }
 
 @Composable
+private fun NowPlayingScrubberSection(
+    positionFlow: StateFlow<PlaybackPosition>,
+    isPlaying: Boolean,
+    sampleRateHz: Int,
+    bitrateKbps: Int,
+    onSeekTo: (Long) -> Unit,
+) {
+    val colors = SonataUI.colors
+    val pos by positionFlow.collectAsStateWithLifecycle()
+    val progress = if (pos.durationMs > 0L) {
+        (pos.positionMs.toFloat() / pos.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+
+    Column {
+        TeslaSlider(
+            value = progress,
+            onValueChange = { frac -> onSeekTo((frac * pos.durationMs).toLong()) },
+            activeColor = if (isPlaying) colors.accentGreen else colors.textPrimary,
+            trackColor = colors.divider,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            TeslaText(
+                text = formatDuration(pos.positionMs),
+                style = SonataUI.type.monoSmall,
+                color = colors.textSecondary,
+            )
+            TeslaText(
+                text = "${sampleRateHz / 1000.0} kHz" +
+                    if (bitrateKbps > 0) " · $bitrateKbps kbps" else "",
+                style = SonataUI.type.monoSmall,
+                color = colors.textMuted,
+            )
+            TeslaText(
+                text = formatDuration(pos.durationMs),
+                style = SonataUI.type.monoSmall,
+                color = colors.textSecondary,
+            )
+        }
+    }
+}
+
+@Composable
 private fun LyricsPane(
     lyricsState: LyricsUiState,
-    positionMs: Long,
+    positionFlow: StateFlow<PlaybackPosition>,
     onSeekTo: (Long) -> Unit,
     onFetchOnline: () -> Unit,
 ) {
     val colors = SonataUI.colors
+    val pos by positionFlow.collectAsStateWithLifecycle()
+    val positionMs = pos.positionMs
     Box(modifier = Modifier.fillMaxSize()) {
         when {
             lyricsState.isLoading -> {

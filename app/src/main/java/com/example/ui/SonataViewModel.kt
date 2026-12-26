@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
+import com.example.audio.PlaybackPosition
 import com.example.audio.PlaybackUiState
 import com.example.data.local.SonataSettings
 import com.example.data.model.AlbumSummary
@@ -17,6 +18,8 @@ import com.example.data.model.PlaylistSummary
 import com.example.data.model.RepeatMode
 import com.example.data.model.ThemeMode
 import com.example.data.model.Track
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,8 +29,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -87,6 +92,7 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
     )
 
     val playbackState: StateFlow<PlaybackUiState> = playback.state
+    val playbackPosition: StateFlow<PlaybackPosition> = playback.position
     val eqState: StateFlow<EqUiState> = equalizer.state
 
     val favoriteIds: StateFlow<Set<String>> = repo.favoriteIds.stateIn(
@@ -137,9 +143,10 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
             }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    @OptIn(FlowPreview::class)
     val filteredTracks: StateFlow<List<Track>> = combine(
         allTracks,
-        _searchQuery,
+        _searchQuery.debounce(120L),
         _sortMode,
     ) { tracks, query, sort ->
         val trimmed = query.trim()
@@ -158,7 +165,9 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
             LibrarySort.RECENT -> matched.sortedByDescending { it.dateAddedSec }
             LibrarySort.DURATION -> matched.sortedByDescending { it.durationMs }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val albums: StateFlow<List<AlbumSummary>> = filteredTracks.map { tracks ->
         tracks.groupBy { it.album }.map { (albumName, group) ->
@@ -171,7 +180,9 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
                 tracks = group,
             )
         }.sortedBy { it.name.lowercase() }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val artists: StateFlow<List<ArtistSummary>> = filteredTracks.map { tracks ->
         tracks.groupBy { it.artist }.map { (artistName, group) ->
@@ -183,7 +194,9 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
                 tracks = group,
             )
         }.sortedBy { it.name.lowercase() }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
         playback.connect()
@@ -450,18 +463,22 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
         persistEq()
     }
 
-    fun setEqBand(index: Int, db: Float) {
+    fun setEqBand(index: Int, db: Float, persist: Boolean = false) {
         equalizer.setBandDb(index, db)
-        persistEq()
+        if (persist) persistEq()
     }
 
-    fun setBassBoost(strength: Float) {
+    fun setBassBoost(strength: Float, persist: Boolean = false) {
         equalizer.setBassBoost(strength)
-        persistEq()
+        if (persist) persistEq()
     }
 
-    fun setVirtualizer(strength: Float) {
+    fun setVirtualizer(strength: Float, persist: Boolean = false) {
         equalizer.setVirtualizer(strength)
+        if (persist) persistEq()
+    }
+
+    fun commitEqSettings() {
         persistEq()
     }
 
@@ -488,13 +505,23 @@ class SonataViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { prefs.setDynamicColor(enabled) }
     }
 
-    fun setCrossfadeSeconds(seconds: Int) {
+    fun setCrossfadeSeconds(seconds: Int, persist: Boolean = false) {
         playback.setCrossfadeSeconds(seconds)
+        if (persist) viewModelScope.launch { prefs.setCrossfadeSeconds(seconds) }
+    }
+
+    fun commitCrossfadeSeconds() {
+        val seconds = playback.state.value.crossfadeSeconds
         viewModelScope.launch { prefs.setCrossfadeSeconds(seconds) }
     }
 
-    fun setPlaybackSpeed(speed: Float) {
+    fun setPlaybackSpeed(speed: Float, persist: Boolean = false) {
         playback.setPlaybackSpeed(speed)
+        if (persist) viewModelScope.launch { prefs.setPlaybackSpeed(speed) }
+    }
+
+    fun commitPlaybackSpeed() {
+        val speed = playback.state.value.playbackSpeed
         viewModelScope.launch { prefs.setPlaybackSpeed(speed) }
     }
 

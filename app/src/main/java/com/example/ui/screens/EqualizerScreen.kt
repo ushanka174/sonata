@@ -50,8 +50,11 @@ fun EqualizerScreen(
     onBandChange: (Int, Float) -> Unit,
     onBassBoostChange: (Float) -> Unit,
     onVirtualizerChange: (Float) -> Unit,
+    onCommitEq: () -> Unit,
     onPlaybackSpeedChange: (Float) -> Unit,
+    onCommitPlaybackSpeed: () -> Unit,
     onCrossfadeChange: (Int) -> Unit,
+    onCommitCrossfade: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = SonataUI.colors
@@ -148,6 +151,7 @@ fun EqualizerScreen(
                         TeslaSlider(
                             value = value,
                             onValueChange = { onBandChange(idx, it) },
+                            onValueChangeFinished = onCommitEq,
                             valueRange = -12f..12f,
                             enabled = eqState.enabled,
                             activeColor = if (eqState.enabled) colors.accentBlue else colors.textMuted,
@@ -211,6 +215,7 @@ fun EqualizerScreen(
                     range = 0f..1f,
                     enabled = eqState.enabled,
                     onValueChange = onBassBoostChange,
+                    onValueChangeFinished = onCommitEq,
                 )
                 LabeledTeslaSlider(
                     label = "Soundstage virtualizer",
@@ -219,6 +224,7 @@ fun EqualizerScreen(
                     range = 0f..1f,
                     enabled = eqState.enabled,
                     onValueChange = onVirtualizerChange,
+                    onValueChangeFinished = onCommitEq,
                 )
                 LabeledTeslaSlider(
                     label = "Playback speed",
@@ -227,6 +233,7 @@ fun EqualizerScreen(
                     range = 0.5f..2.0f,
                     enabled = true,
                     onValueChange = { onPlaybackSpeedChange((it * 20f).roundToInt() / 20f) },
+                    onValueChangeFinished = onCommitPlaybackSpeed,
                 )
                 LabeledTeslaSlider(
                     label = "Smooth crossfade",
@@ -235,6 +242,7 @@ fun EqualizerScreen(
                     range = 0f..12f,
                     enabled = true,
                     onValueChange = { onCrossfadeChange(it.roundToInt()) },
+                    onValueChangeFinished = onCommitCrossfade,
                 )
             }
         }
@@ -281,6 +289,7 @@ private fun LabeledTeslaSlider(
     range: ClosedFloatingPointRange<Float>,
     enabled: Boolean,
     onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
 ) {
     val colors = SonataUI.colors
     Column {
@@ -299,6 +308,7 @@ private fun LabeledTeslaSlider(
         TeslaSlider(
             value = value,
             onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
             valueRange = range,
             enabled = enabled,
             activeColor = if (enabled) colors.textPrimary else colors.textMuted,

@@ -27,6 +27,12 @@ class EqualizerController {
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
     private var attachedSessionId: Int = -1
+    private var cachedMinMb: Int = -1500
+    private var cachedMaxMb: Int = 1500
+    private var cachedNumBands: Int = 0
+    private val lastSentBandMb = HashMap<Int, Int>()
+    private var lastSentBassMb: Int = -1
+    private var lastSentVirtMb: Int = -1
 
     fun attachAudioSession(sessionId: Int) {
         if (sessionId <= 0 || sessionId == attachedSessionId) return
@@ -39,6 +45,10 @@ class EqualizerController {
         runCatching {
             val eq = Equalizer(0, sessionId).apply { enabled = _state.value.enabled }
             hardwareBands = eq.numberOfBands.toInt()
+            cachedNumBands = hardwareBands
+            val range = eq.bandLevelRange
+            cachedMinMb = range[0].toInt()
+            cachedMaxMb = range[1].toInt()
             hardwareAvailable = hardwareBands > 0
             equalizer = eq
         }
@@ -111,17 +121,17 @@ class EqualizerController {
             val updated = current.bandLevelsDb.toMutableList().also { it[index] = clamped }
             current.copy(activePresetId = "custom", bandLevelsDb = updated)
         }
-        applyAllToHardware()
+        applyBandsToHardware()
     }
 
     fun setBassBoost(strength: Float) {
         _state.update { it.copy(bassBoostStrength = strength.coerceIn(0f, 1f)) }
-        applyAllToHardware()
+        applyBassToHardware()
     }
 
     fun setVirtualizer(strength: Float) {
         _state.update { it.copy(virtualizerStrength = strength.coerceIn(0f, 1f)) }
-        applyAllToHardware()
+        applyVirtualizerToHardware()
     }
 
     fun effectiveBands(): List<Float> {
@@ -134,44 +144,61 @@ class EqualizerController {
         }
     }
 
-    private fun applyAllToHardware() {
+    private fun applyBandsToHardware() {
         val current = _state.value
         val combined = effectiveBands()
-
         runCatching {
             equalizer?.let { eq ->
-                eq.enabled = current.enabled
-                val range = eq.bandLevelRange
-                val minMb = range[0].toInt()
-                val maxMb = range[1].toInt()
-                val numBands = eq.numberOfBands.toInt()
+                if (eq.enabled != current.enabled) eq.enabled = current.enabled
+                val numBands = cachedNumBands
                 for (b in 0 until numBands) {
                     val mappedIdx = if (numBands <= 1) 0 else {
                         ((b.toFloat() / (numBands - 1)) * 9f).roundToInt().coerceIn(0, 9)
                     }
-                    val targetMb = (combined[mappedIdx] * 100f).roundToInt().coerceIn(minMb, maxMb)
-                    eq.setBandLevel(b.toShort(), targetMb.toShort())
+                    val targetMb = (combined[mappedIdx] * 100f).roundToInt().coerceIn(cachedMinMb, cachedMaxMb)
+                    if (lastSentBandMb[b] != targetMb) {
+                        eq.setBandLevel(b.toShort(), targetMb.toShort())
+                        lastSentBandMb[b] = targetMb
+                    }
                 }
             }
         }
+    }
 
+    private fun applyBassToHardware() {
+        val current = _state.value
         runCatching {
             bassBoost?.let { bb ->
-                bb.enabled = current.enabled && current.bassBoostStrength > 0.01f
-                if (bb.strengthSupported) {
-                    bb.setStrength((current.bassBoostStrength * 1000f).roundToInt().toShort())
+                val shouldEnable = current.enabled && current.bassBoostStrength > 0.01f
+                if (bb.enabled != shouldEnable) bb.enabled = shouldEnable
+                val targetStrength = (current.bassBoostStrength * 1000f).roundToInt()
+                if (bb.strengthSupported && lastSentBassMb != targetStrength) {
+                    bb.setStrength(targetStrength.toShort())
+                    lastSentBassMb = targetStrength
                 }
             }
         }
+    }
 
+    private fun applyVirtualizerToHardware() {
+        val current = _state.value
         runCatching {
             virtualizer?.let { v ->
-                v.enabled = current.enabled && current.virtualizerStrength > 0.01f
-                if (v.strengthSupported) {
-                    v.setStrength((current.virtualizerStrength * 1000f).roundToInt().toShort())
+                val shouldEnable = current.enabled && current.virtualizerStrength > 0.01f
+                if (v.enabled != shouldEnable) v.enabled = shouldEnable
+                val targetStrength = (current.virtualizerStrength * 1000f).roundToInt()
+                if (v.strengthSupported && lastSentVirtMb != targetStrength) {
+                    v.setStrength(targetStrength.toShort())
+                    lastSentVirtMb = targetStrength
                 }
             }
         }
+    }
+
+    private fun applyAllToHardware() {
+        applyBandsToHardware()
+        applyBassToHardware()
+        applyVirtualizerToHardware()
     }
 
     fun releaseEffects() {
@@ -182,5 +209,9 @@ class EqualizerController {
         bassBoost = null
         virtualizer = null
         attachedSessionId = -1
+        cachedNumBands = 0
+        lastSentBandMb.clear()
+        lastSentBassMb = -1
+        lastSentVirtMb = -1
     }
 }

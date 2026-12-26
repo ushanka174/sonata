@@ -23,6 +23,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+
+data class PlaybackPosition(
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+)
 
 data class PlaybackUiState(
     val queue: List<Track> = emptyList(),
@@ -48,13 +55,18 @@ class PlaybackController(
     private val _state = MutableStateFlow(PlaybackUiState())
     val state: StateFlow<PlaybackUiState> = _state.asStateFlow()
 
+    private val _position = MutableStateFlow(PlaybackPosition())
+    val position: StateFlow<PlaybackPosition> = _position.asStateFlow()
+
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var mediaController: MediaController? = null
     private var positionJob: Job? = null
+    private var queueJob: Job? = null
     private var sleepJob: Job? = null
     private var lastLoggedTrackId: String? = null
     private var listenedAccumulatedMs: Long = 0L
     private var lastTickMs: Long = 0L
+    private var lastAppliedVolume: Float = -1f
 
     private val pendingQueueAction: MutableList<() -> Unit> = mutableListOf()
 
@@ -117,28 +129,36 @@ class PlaybackController(
     fun playQueue(tracks: List<Track>, startIndex: Int = 0, playNow: Boolean = true) {
         if (tracks.isEmpty()) return
         val clampedIndex = startIndex.coerceIn(0, tracks.lastIndex)
+        val startTrack = tracks[clampedIndex]
         _state.update {
             it.copy(
                 queue = tracks,
                 currentIndex = clampedIndex,
-                currentTrack = tracks[clampedIndex],
-                durationMs = tracks[clampedIndex].durationMs,
+                currentTrack = startTrack,
+                durationMs = startTrack.durationMs,
                 positionMs = 0L,
             )
         }
-        val action = {
-            val ctrl = mediaController
-            if (ctrl != null) {
-                ctrl.setMediaItems(tracks.map { it.toMediaItem() }, clampedIndex, 0L)
-                ctrl.prepare()
-                if (playNow) ctrl.play()
-                syncFromController()
+        _position.value = PlaybackPosition(positionMs = 0L, durationMs = startTrack.durationMs)
+        queueJob?.cancel()
+        queueJob = scope.launch {
+            val mediaItems = withContext(Dispatchers.Default) {
+                tracks.map { it.toMediaItem() }
             }
-        }
-        if (mediaController != null) action() else {
-            pendingQueueAction.clear()
-            pendingQueueAction.add(action)
-            connect()
+            val action = {
+                val ctrl = mediaController
+                if (ctrl != null) {
+                    ctrl.setMediaItems(mediaItems, clampedIndex, 0L)
+                    ctrl.prepare()
+                    if (playNow) ctrl.play()
+                    syncFromController()
+                }
+            }
+            if (mediaController != null) action() else {
+                pendingQueueAction.clear()
+                pendingQueueAction.add(action)
+                connect()
+            }
         }
     }
 
@@ -157,9 +177,10 @@ class PlaybackController(
 
     fun seekTo(positionMs: Long) {
         val ctrl = mediaController ?: return
-        val safePos = positionMs.coerceIn(0L, _state.value.durationMs.coerceAtLeast(1L))
+        val dur = _position.value.durationMs.coerceAtLeast(_state.value.durationMs).coerceAtLeast(1L)
+        val safePos = positionMs.coerceIn(0L, dur)
         ctrl.seekTo(safePos)
-        _state.update { it.copy(positionMs = safePos) }
+        _position.value = PlaybackPosition(positionMs = safePos, durationMs = dur)
     }
 
     fun skipNext() {
@@ -265,6 +286,7 @@ class PlaybackController(
                     durationMs = 0L,
                 )
             }
+            _position.value = PlaybackPosition()
         } else {
             indicesToRemove.forEach { idx ->
                 if (ctrl != null && idx < ctrl.mediaItemCount) {
@@ -350,24 +372,29 @@ class PlaybackController(
                     lastTickMs = now
 
                     val pos = ctrl.currentPosition.coerceAtLeast(0L)
-                    val dur = ctrl.duration.takeIf { it > 0L } ?: _state.value.durationMs
+                    val dur = ctrl.duration.takeIf { it > 0L } ?: _position.value.durationMs
 
-                    // Subtle volume fade near track end when crossfade > 0
+                    // Subtle volume fade near track end when crossfade > 0 (IPC only on real delta)
                     val cfMs = _state.value.crossfadeSeconds * 1000L
-                    if (cfMs > 0L && dur > cfMs * 2) {
-                        val vol = when {
+                    val targetVol = if (cfMs > 0L && dur > cfMs * 2) {
+                        when {
                             pos < cfMs -> (pos.toFloat() / cfMs).coerceIn(0.25f, 1f)
                             dur - pos < cfMs -> ((dur - pos).toFloat() / cfMs).coerceIn(0.25f, 1f)
                             else -> 1f
                         }
-                        ctrl.volume = vol
-                    } else {
-                        ctrl.volume = 1f
+                    } else 1f
+                    if (abs(targetVol - lastAppliedVolume) >= 0.01f) {
+                        ctrl.volume = targetVol
+                        lastAppliedVolume = targetVol
                     }
 
-                    _state.update { it.copy(positionMs = pos, durationMs = dur) }
+                    // Emit ONLY to the lightweight position flow — never recomposes app root
+                    val prev = _position.value
+                    if (prev.positionMs != pos || prev.durationMs != dur) {
+                        _position.value = PlaybackPosition(positionMs = pos, durationMs = dur)
+                    }
                 }
-                delay(180L)
+                delay(400L)
             }
         }
     }
@@ -391,13 +418,16 @@ class PlaybackController(
         val idx = ctrl.currentMediaItemIndex
         val q = _state.value.queue
         val track = q.getOrNull(idx)
+        val pos = ctrl.currentPosition.coerceAtLeast(0L)
+        val dur = ctrl.duration.takeIf { d -> d > 0L } ?: track?.durationMs ?: _position.value.durationMs
+        _position.value = PlaybackPosition(positionMs = pos, durationMs = dur)
         _state.update {
             it.copy(
                 currentIndex = if (idx in q.indices) idx else it.currentIndex,
                 currentTrack = track ?: it.currentTrack,
                 isPlaying = ctrl.isPlaying,
-                positionMs = ctrl.currentPosition.coerceAtLeast(0L),
-                durationMs = ctrl.duration.takeIf { d -> d > 0L } ?: track?.durationMs ?: it.durationMs,
+                positionMs = pos,
+                durationMs = dur,
                 shuffleEnabled = ctrl.shuffleModeEnabled,
                 repeatMode = ctrl.repeatMode.toSonataRepeat(),
             )
@@ -405,6 +435,7 @@ class PlaybackController(
     }
 
     fun release() {
+        queueJob?.cancel()
         stopPositionTicker()
         sleepJob?.cancel()
         controllerFuture?.let { MediaController.releaseFuture(it) }

@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -54,6 +55,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.audio.PlaybackPosition
 import com.example.data.model.ListeningStats
 import com.example.data.model.Track
 import com.example.data.model.formatDuration
@@ -72,6 +75,7 @@ import com.example.ui.components.TeslaStatusDot
 import com.example.ui.components.TeslaText
 import com.example.ui.components.TrackRow
 import com.example.ui.theme.SonataUI
+import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -85,7 +89,7 @@ fun HomeScreen(
     currentTrackId: String?,
     isPlaying: Boolean,
     shuffleEnabled: Boolean,
-    playbackProgress: Float,
+    positionFlow: StateFlow<PlaybackPosition>,
     hasAudioPermission: Boolean,
     isScanning: Boolean,
     onPlayTrack: (Track, List<Track>) -> Unit,
@@ -256,7 +260,8 @@ fun HomeScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             HeroStatusRing(
-                                progress = if (currentTrack != null) playbackProgress else 0f,
+                                positionFlow = positionFlow,
+                                hasCurrentTrack = currentTrack != null,
                                 isPlaying = isPlaying,
                                 modifier = Modifier.fillMaxSize(),
                             )
@@ -477,96 +482,96 @@ fun HomeScreen(
 
 @Composable
 private fun HeroStatusRing(
-    progress: Float,
+    positionFlow: StateFlow<PlaybackPosition>,
+    hasCurrentTrack: Boolean,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val colors = SonataUI.colors
-    val infinite = rememberInfiniteTransition(label = "hero_pulse")
-    val pulse by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3600, easing = LinearEasing),
-            repeatMode = AnimRepeatMode.Restart,
-        ),
-        label = "pulse",
-    )
+    val pos by positionFlow.collectAsStateWithLifecycle()
+    val progress = if (hasCurrentTrack && pos.durationMs > 0L) {
+        (pos.positionMs.toFloat() / pos.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+
+    // Run infinite pulse strictly when actively playing — zero idle GPU churn when paused
+    val pulse = if (isPlaying) {
+        val infinite = rememberInfiniteTransition(label = "hero_pulse")
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3600, easing = LinearEasing),
+                repeatMode = AnimRepeatMode.Restart,
+            ),
+            label = "pulse",
+        ).value
+    } else 0f
 
     val glowColor = if (isPlaying) colors.accentGreen else colors.textMuted
 
-    Canvas(modifier = modifier) {
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val outerR = (size.minDimension / 2f) - 4.dp.toPx()
-
-        // Subtle atmospheric radial glow behind hero artwork
-        drawCircle(
-            brush = Brush.radialGradient(
+    Spacer(
+        modifier = modifier.drawWithCache {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val outerR = (size.minDimension / 2f) - 4.dp.toPx()
+            val glowBrush = Brush.radialGradient(
                 colors = listOf(
                     glowColor.copy(alpha = if (isPlaying) 0.16f else 0.06f),
                     Color.Transparent,
                 ),
                 center = Offset(cx, cy),
                 radius = outerR * 1.05f,
-            ),
-            radius = outerR * 1.05f,
-            center = Offset(cx, cy),
-        )
+            )
+            val baseStroke = Stroke(width = 1.2.dp.toPx())
+            val arcStroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+            val tickInner = outerR - 5.dp.toPx()
+            val tickOuter = outerR + 3.dp.toPx()
+            val tickWidth = 1.dp.toPx()
+            val dotRadius = 3.dp.toPx()
+            val haloBase = 7.dp.toPx()
 
-        // Hairline precision track circle
-        drawCircle(
-            color = colors.divider,
-            radius = outerR,
-            center = Offset(cx, cy),
-            style = Stroke(width = 1.2.dp.toPx()),
-        )
+            onDrawBehind {
+                drawCircle(brush = glowBrush, radius = outerR * 1.05f, center = Offset(cx, cy))
+                drawCircle(color = colors.divider, radius = outerR, center = Offset(cx, cy), style = baseStroke)
 
-        // Progress arc (Tesla charging-ring aesthetic)
-        if (progress > 0f) {
-            drawArc(
-                color = if (isPlaying) colors.accentGreen else colors.textSecondary,
-                startAngle = -90f,
-                sweepAngle = 360f * progress.coerceIn(0f, 1f),
-                useCenter = false,
-                topLeft = Offset(cx - outerR, cy - outerR),
-                size = Size(outerR * 2f, outerR * 2f),
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
-            )
-        }
+                if (progress > 0f) {
+                    drawArc(
+                        color = if (isPlaying) colors.accentGreen else colors.textSecondary,
+                        startAngle = -90f,
+                        sweepAngle = 360f * progress,
+                        useCenter = false,
+                        topLeft = Offset(cx - outerR, cy - outerR),
+                        size = Size(outerR * 2f, outerR * 2f),
+                        style = arcStroke,
+                    )
+                }
 
-        // Minimal tick marks at cardinal positions
-        val tickInner = outerR - 5.dp.toPx()
-        val tickOuter = outerR + 3.dp.toPx()
-        for (i in 0 until 4) {
-            val angle = (i * 90.0 - 90.0) * PI / 180.0
-            drawLine(
-                color = colors.textMuted.copy(alpha = 0.5f),
-                start = Offset(cx + (tickInner * cos(angle)).toFloat(), cy + (tickInner * sin(angle)).toFloat()),
-                end = Offset(cx + (tickOuter * cos(angle)).toFloat(), cy + (tickOuter * sin(angle)).toFloat()),
-                strokeWidth = 1.dp.toPx(),
-            )
-        }
+                for (i in 0 until 4) {
+                    val angle = (i * 90.0 - 90.0) * PI / 180.0
+                    drawLine(
+                        color = colors.textMuted.copy(alpha = 0.5f),
+                        start = Offset(cx + (tickInner * cos(angle)).toFloat(), cy + (tickInner * sin(angle)).toFloat()),
+                        end = Offset(cx + (tickOuter * cos(angle)).toFloat(), cy + (tickOuter * sin(angle)).toFloat()),
+                        strokeWidth = tickWidth,
+                    )
+                }
 
-        // Subtle orbiting active pulse dot when playing
-        if (isPlaying) {
-            val orbitAngle = ((progress * 360f) - 90f) * PI / 180.0
-            val dotPos = Offset(
-                cx + (outerR * cos(orbitAngle)).toFloat(),
-                cy + (outerR * sin(orbitAngle)).toFloat(),
-            )
-            drawCircle(
-                color = colors.accentGreen.copy(alpha = 0.25f + 0.15f * sin(pulse * 2f * PI.toFloat())),
-                radius = 7.dp.toPx(),
-                center = dotPos,
-            )
-            drawCircle(
-                color = colors.accentGreen,
-                radius = 3.dp.toPx(),
-                center = dotPos,
-            )
-        }
-    }
+                if (isPlaying) {
+                    val orbitAngle = ((progress * 360f) - 90f) * PI / 180.0
+                    val dotPos = Offset(
+                        cx + (outerR * cos(orbitAngle)).toFloat(),
+                        cy + (outerR * sin(orbitAngle)).toFloat(),
+                    )
+                    drawCircle(
+                        color = colors.accentGreen.copy(alpha = 0.25f + 0.15f * sin(pulse * 2f * PI.toFloat())),
+                        radius = haloBase,
+                        center = dotPos,
+                    )
+                    drawCircle(color = colors.accentGreen, radius = dotRadius, center = dotPos)
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -575,76 +580,67 @@ private fun AcousticEngineGraphic(
     modifier: Modifier = Modifier,
 ) {
     val colors = SonataUI.colors
-    val infinite = rememberInfiniteTransition(label = "engine_idle")
-    val sweep by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isActive) 2200 else 12000, easing = LinearEasing),
-            repeatMode = AnimRepeatMode.Restart,
-        ),
-        label = "sweep",
-    )
+    // Animate only while scanning; static architectural wireframe when idle
+    val sweep = if (isActive) {
+        val infinite = rememberInfiniteTransition(label = "engine_scan")
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2200, easing = LinearEasing),
+                repeatMode = AnimRepeatMode.Restart,
+            ),
+            label = "sweep",
+        ).value
+    } else -45f
 
-    Canvas(modifier = modifier) {
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val maxR = size.minDimension / 2f - 8.dp.toPx()
-
-        drawCircle(
-            brush = Brush.radialGradient(
+    Spacer(
+        modifier = modifier.drawWithCache {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val maxR = size.minDimension / 2f - 8.dp.toPx()
+            val glowBrush = Brush.radialGradient(
                 colors = listOf(
-                    (if (isActive) colors.accentBlue else colors.textMuted).copy(alpha = 0.14f),
+                    (if (isActive) colors.accentBlue else colors.textMuted).copy(alpha = 0.12f),
                     Color.Transparent,
                 ),
                 center = Offset(cx, cy),
                 radius = maxR,
-            ),
-            radius = maxR,
-            center = Offset(cx, cy),
-        )
-
-        val ringRatios = listOf(1f, 0.78f, 0.56f, 0.34f, 0.12f)
-        ringRatios.forEachIndexed { idx, ratio ->
-            drawCircle(
-                color = if (idx == 0) colors.textMuted.copy(alpha = 0.55f)
-                else colors.divider,
-                radius = maxR * ratio,
-                center = Offset(cx, cy),
-                style = Stroke(width = if (idx == 0) 1.2.dp.toPx() else 0.9.dp.toPx()),
             )
-        }
+            val outerStroke = Stroke(width = 1.2.dp.toPx())
+            val innerStroke = Stroke(width = 0.9.dp.toPx())
+            val arcStroke = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+            val hairWidth = 0.7.dp.toPx()
+            val hubRadius = 3.5.dp.toPx()
+            val ringRatios = floatArrayOf(1f, 0.78f, 0.56f, 0.34f, 0.12f)
 
-        // Precision crosshairs
-        drawLine(
-            color = colors.divider,
-            start = Offset(cx - maxR, cy),
-            end = Offset(cx + maxR, cy),
-            strokeWidth = 0.7.dp.toPx(),
-        )
-        drawLine(
-            color = colors.divider,
-            start = Offset(cx, cy - maxR),
-            end = Offset(cx, cy + maxR),
-            strokeWidth = 0.7.dp.toPx(),
-        )
-
-        // Sweeping signal arc
-        drawArc(
-            color = if (isActive) colors.accentBlue else colors.textPrimary.copy(alpha = 0.75f),
-            startAngle = sweep,
-            sweepAngle = if (isActive) 84f else 48f,
-            useCenter = false,
-            topLeft = Offset(cx - maxR, cy - maxR),
-            size = Size(maxR * 2f, maxR * 2f),
-            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
-        )
-
-        // Center hub dot
-        drawCircle(
-            color = if (isActive) colors.accentBlue else colors.textPrimary,
-            radius = 3.5.dp.toPx(),
-            center = Offset(cx, cy),
-        )
-    }
+            onDrawBehind {
+                drawCircle(brush = glowBrush, radius = maxR, center = Offset(cx, cy))
+                ringRatios.forEachIndexed { idx, ratio ->
+                    drawCircle(
+                        color = if (idx == 0) colors.textMuted.copy(alpha = 0.55f) else colors.divider,
+                        radius = maxR * ratio,
+                        center = Offset(cx, cy),
+                        style = if (idx == 0) outerStroke else innerStroke,
+                    )
+                }
+                drawLine(colors.divider, Offset(cx - maxR, cy), Offset(cx + maxR, cy), hairWidth)
+                drawLine(colors.divider, Offset(cx, cy - maxR), Offset(cx, cy + maxR), hairWidth)
+                drawArc(
+                    color = if (isActive) colors.accentBlue else colors.textPrimary.copy(alpha = 0.75f),
+                    startAngle = sweep,
+                    sweepAngle = if (isActive) 84f else 48f,
+                    useCenter = false,
+                    topLeft = Offset(cx - maxR, cy - maxR),
+                    size = Size(maxR * 2f, maxR * 2f),
+                    style = arcStroke,
+                )
+                drawCircle(
+                    color = if (isActive) colors.accentBlue else colors.textPrimary,
+                    radius = hubRadius,
+                    center = Offset(cx, cy),
+                )
+            }
+        },
+    )
 }

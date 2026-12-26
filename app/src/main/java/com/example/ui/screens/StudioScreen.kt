@@ -45,8 +45,11 @@ fun StudioScreen(
     onBandChange: (Int, Float) -> Unit,
     onBassBoostChange: (Float) -> Unit,
     onVirtualizerChange: (Float) -> Unit,
+    onCommitEq: () -> Unit,
     onPlaybackSpeedChange: (Float) -> Unit,
+    onCommitPlaybackSpeed: () -> Unit,
     onCrossfadeChange: (Int) -> Unit,
+    onCommitCrossfade: () -> Unit,
     onClearStats: () -> Unit,
     onBack: () -> Unit,
     initialSubTab: StudioSubTab = StudioSubTab.EQUALIZER,
@@ -103,8 +106,11 @@ fun StudioScreen(
                     onBandChange = onBandChange,
                     onBassBoostChange = onBassBoostChange,
                     onVirtualizerChange = onVirtualizerChange,
+                    onCommitEq = onCommitEq,
                     onPlaybackSpeedChange = onPlaybackSpeedChange,
+                    onCommitPlaybackSpeed = onCommitPlaybackSpeed,
                     onCrossfadeChange = onCrossfadeChange,
+                    onCommitCrossfade = onCommitCrossfade,
                     modifier = Modifier.fillMaxSize(),
                 )
 
